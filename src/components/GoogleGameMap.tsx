@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadGoogleLibrary } from "@/lib/google/mapsLoader";
+import { resultMapPadding } from "@/lib/compactScreen";
 import { useMapStyle } from "@/lib/map/mapStyle";
 import type { AvatarRef } from "@/lib/avatars/mascots";
 import {
@@ -408,8 +409,9 @@ export function GoogleGameMap({ view, className = "", yourAvatar = null }: { vie
       addPin(shown.guess, yourPin, "Your guess", 1);
       // The flag drops onto the real location as the result appears.
       addPin(shown.answer, ANSWER_PIN_SVG, "The real location", 2, 1, true);
-      // Extra room at the top (top bar) and bottom (result card) so no pin hides behind them.
-      fit = () => fitPoints(map, libs, [shown.guess, shown.answer], { top: 110, bottom: 340, left: 60, right: 60 }, 8);
+      // Extra room at the top (top bar) and bottom (result card) so no pin hides behind them — less on small
+      // screens, where the card is one slim row.
+      fit = () => fitPoints(map, libs, [shown.guess, shown.answer], resultMapPadding(), 8);
     }
 
     if (shown.mode === "summary") {

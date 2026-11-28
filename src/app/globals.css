@@ -4,6 +4,15 @@
    set by the inline script in src/app/layout.tsx — see D-025). */
 @custom-variant intro (html[data-intro="play"] &);
 
+/* `compact:…` applies on small screens: phones held either way (and the sideways game layout on upright phones)
+   and short windows. The round result cards become one slim row there, so the map stays visible.
+   Keep in sync with COMPACT_SCREEN_QUERY in src/lib/compactScreen.ts (the map uses it to leave less room). */
+@custom-variant compact {
+  @media (max-width: 640px), (max-height: 560px) {
+    @slot;
+  }
+}
+
 /* While the intro plays, drop the scrollbar and the space kept for it (scrollbar-gutter below),
    so the intro covers the window edge to edge. */
 html[data-intro="play"] {

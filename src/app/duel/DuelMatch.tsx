@@ -5,6 +5,7 @@ import { Check, MapPin } from "lucide-react";
 import { GoogleGameMap, type GameMapView, type PartyMapRound } from "@/components/GoogleGameMap";
 import { StreetViewPanorama } from "@/components/StreetViewPanorama";
 import type { DuelClientMessage, DuelRoundResult, DuelView } from "@/lib/duel/protocol";
+import { isCompactScreen } from "@/lib/compactScreen";
 import type { Coordinates } from "@/types/geo";
 import { GLASS, guessButtonClass } from "../play/gameStyles";
 import { GuessMapControls } from "../play/GuessMapControls";
@@ -85,7 +86,9 @@ export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, error
     mapView = { mode: "guess", guess: view.yourGuess ?? pin, onGuessChange: guessing ? placePin : () => {} };
     mapBox = `mobile-game-map ${mobileMapExpanded ? "mobile-game-map-expanded" : ""} z-10 right-16 bottom-[5.75rem] left-3 h-48 rounded-2xl shadow-2xl ring-2 ring-white/40 sm:left-auto ${GROW_MOTION} ${mapSize.boxClass}`;
   } else if (view.phase === "results" && view.result) {
-    mapView = { mode: "party", rounds: [toMapRound(view, view.result)], fitPadding: { top: 150, right: 60, bottom: 280, left: 60 } };
+    // Room for the health bars above and the round card below — much less on small screens (slim card).
+    const fitPadding = isCompactScreen() ? { top: 90, right: 28, bottom: 120, left: 28 } : { top: 150, right: 60, bottom: 280, left: 60 };
+    mapView = { mode: "party", rounds: [toMapRound(view, view.result)], fitPadding };
     mapBox = "inset-0";
   } else if (view.phase === "final" && view.history.length > 0) {
     mapView = { mode: "party", rounds: view.history.map((result) => toMapRound(view, result)), fitPadding: { top: 150, right: 60, bottom: 340, left: 60 } };

@@ -11,7 +11,8 @@ import { displayName, duelTitle, sides } from "./duelUi";
 
 // "Next round starting…": a slim bar that empties until the next round begins — words and a bar, no seconds,
 // so it can't be mistaken for the round clock (which only shows while a round is played).
-function NextRoundBar({ nextAt, clockOffset, label }: { nextAt: number | null; clockOffset: number; label: string }) {
+// `slim`: on small screens (the round card's one-row layout) only the bar shows, without the words.
+function NextRoundBar({ nextAt, clockOffset, label, slim = false }: { nextAt: number | null; clockOffset: number; label: string; slim?: boolean }) {
   const barRef = useRef<HTMLDivElement>(null);
   // The clock difference is read once when the bar starts (later updates mustn't restart the animation).
   const offsetRef = useRef(clockOffset);
@@ -31,8 +32,8 @@ function NextRoundBar({ nextAt, clockOffset, label }: { nextAt: number | null; c
   }, [nextAt]);
 
   return (
-    <div className="flex w-full flex-col items-center gap-1.5">
-      <p className="text-xs font-semibold tracking-wide text-white/70">{label}</p>
+    <div className={`flex w-full flex-col items-center gap-1.5 ${slim ? "compact:basis-full compact:gap-0" : ""}`}>
+      <p className={`text-xs font-semibold tracking-wide text-white/70 ${slim ? "compact:hidden" : ""}`}>{label}</p>
       <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
         <div ref={barRef} className="h-full origin-left rounded-full bg-gradient-to-r from-sky-400 to-blue-500" />
       </div>
@@ -91,26 +92,30 @@ export function DuelRoundCard({ view, clockOffset }: { view: DuelView; clockOffs
       : `They lose ${damage.amount.toLocaleString()} health`;
 
   // A nearly solid dark card (RESULT_CARD): it sits on the bright map, where see-through glass washed out.
+  // On small screens (`compact:`) it is a slim card: the place on top, then scores + damage in one row, the bar.
+  const scoreBox = "rounded-xl px-3 py-2.5 ring-1 compact:rounded-lg compact:px-2 compact:py-1";
+  const scoreLabel = "block text-xs font-semibold compact:text-[10px]";
+  const scoreValue = "text-3xl font-extrabold text-white tabular-nums compact:text-lg";
   return (
     <section
       aria-live="polite"
-      className={`${RESULT_CARD} absolute bottom-6 left-1/2 z-[500] flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col items-center gap-3 p-5 text-center`}
+      className={`${RESULT_CARD} absolute bottom-6 left-1/2 z-[500] flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col items-center gap-3 p-5 text-center compact:bottom-2 compact:max-w-xl compact:flex-row compact:flex-wrap compact:gap-x-3 compact:gap-y-1.5 compact:rounded-xl compact:px-3 compact:py-2`}
     >
-      <p className="text-sm font-semibold tracking-[0.18em] text-white/85 uppercase">
+      <p className="text-sm font-semibold tracking-[0.18em] text-white/85 uppercase compact:basis-full compact:text-[11px] compact:tracking-[0.12em]">
         Round {result.roundNumber} · it was <strong className="text-white normal-case tracking-normal">{result.country}</strong>
       </p>
-      <div className="grid w-full grid-cols-2 gap-3">
-        <p className="rounded-xl bg-blue-600/35 px-3 py-2.5 ring-1 ring-blue-400/50">
-          <span className="block text-xs font-semibold text-blue-100">{view.mode === "2v2" ? "Your team" : "You"}</span>
-          <span className="text-3xl font-extrabold text-white tabular-nums">{result.teamScores[ours].toLocaleString()}</span>
+      <div className="grid w-full grid-cols-2 gap-3 compact:w-auto compact:min-w-0 compact:flex-1 compact:gap-2">
+        <p className={`${scoreBox} bg-blue-600/35 ring-blue-400/50`}>
+          <span className={`${scoreLabel} text-blue-100`}>{view.mode === "2v2" ? "Your team" : "You"}</span>
+          <span className={scoreValue}>{result.teamScores[ours].toLocaleString()}</span>
         </p>
-        <p className="rounded-xl bg-amber-600/35 px-3 py-2.5 ring-1 ring-amber-400/50">
-          <span className="block text-xs font-semibold text-amber-100">{view.mode === "2v2" ? "Their team" : "Opponent"}</span>
-          <span className="text-3xl font-extrabold text-white tabular-nums">{result.teamScores[theirs].toLocaleString()}</span>
+        <p className={`${scoreBox} bg-amber-600/35 ring-amber-400/50`}>
+          <span className={`${scoreLabel} text-amber-100`}>{view.mode === "2v2" ? "Their team" : "Opponent"}</span>
+          <span className={scoreValue}>{result.teamScores[theirs].toLocaleString()}</span>
         </p>
       </div>
       <p
-        className={`rounded-full px-4 py-1.5 text-lg font-bold ring-1 ${
+        className={`rounded-full px-4 py-1.5 text-lg font-bold ring-1 compact:shrink-0 compact:px-3 compact:py-1 compact:text-sm ${
           !damage
             ? "bg-white/10 text-white ring-white/25"
             : damage.team === ours
@@ -121,7 +126,7 @@ export function DuelRoundCard({ view, clockOffset }: { view: DuelView; clockOffs
         {line}
         {damage && result.multiplier > 1 && <span className="ml-1.5 text-sm text-amber-200">(×{result.multiplier})</span>}
       </p>
-      <NextRoundBar nextAt={view.nextAt} clockOffset={clockOffset} label="Next round starting…" />
+      <NextRoundBar nextAt={view.nextAt} clockOffset={clockOffset} label="Next round starting…" slim />
     </section>
   );
 }

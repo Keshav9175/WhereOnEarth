@@ -651,4 +651,9 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
   party colours drop red and orange-red (teal and indigo added); duel opponents are amber (+ pink for a second
   opponent) on the map AND in the duel screens. A test fails if any player colour's hue is within 20° of red.
   Pins shown at 85 % (34×46 px): between the first pins (27×40) and full size.
+- **Update (owner, 2026-11-29): small screens.** The round result cards (single player, duels, party) hid the map on
+  phones. A `compact:` Tailwind variant (`@media (max-width: 640px), (max-height: 560px)` in `globals.css`, mirrored by
+  `COMPACT_SCREEN_QUERY` in `src/lib/compactScreen.ts`) turns them into one slim row (place + distance, points, Next /
+  scores + damage + a thin bar), and the result maps keep less room free around the pins there (`resultMapPadding`).
+  Checked in a 390 × 700 phone frame: the card is one row at the bottom and both pins and the line are visible.
 - **Status:** Accepted (2026-11-29).

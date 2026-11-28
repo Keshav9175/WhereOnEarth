@@ -273,26 +273,37 @@ export function PlayGame({ map, countryMaps, avatar }: PlayGameProps) {
         </p>
       )}
 
-      {/* ---------- Result of the round: card over the full-screen map ---------- */}
+      {/* ---------- Result of the round: card over the full-screen map ----------
+          On small screens (`compact:`, see globals.css) it is ONE slim row — place + distance, points, Next —
+          so it doesn't hide the map. */}
       {result && result.guess && result.answer && (
         <>
           <section
             aria-live="polite"
-            className={`${RESULT_CARD} absolute bottom-8 left-1/2 z-[500] flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col items-center gap-3 p-5 text-center`}
+            className={`${RESULT_CARD} absolute bottom-8 left-1/2 z-[500] flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col items-center gap-3 p-5 text-center compact:bottom-2 compact:max-w-xl compact:flex-row compact:gap-3 compact:rounded-xl compact:px-3 compact:py-2 compact:text-left`}
           >
-            <p className="text-sm font-semibold tracking-[0.2em] text-white/85 uppercase">It was</p>
-            <p className="text-3xl font-extrabold">{result.country}</p>
-            <p className="text-white/85">
-              Your guess was{" "}
-              <strong className="text-white">
-                {Math.round(result.distanceKm ?? 0).toLocaleString()} km
-              </strong>{" "}
-              away
+            <div className="flex flex-col items-center gap-3 compact:min-w-0 compact:flex-1 compact:items-start compact:gap-0">
+              <p className="text-sm font-semibold tracking-[0.2em] text-white/85 uppercase compact:hidden">It was</p>
+              <p className="text-3xl font-extrabold compact:w-full compact:truncate compact:text-base">
+                <span className="hidden font-semibold text-white/75 compact:inline">It was </span>
+                {result.country}
+              </p>
+              <p className="text-white/85 compact:text-xs">
+                Your guess was{" "}
+                <strong className="text-white">
+                  {Math.round(result.distanceKm ?? 0).toLocaleString()} km
+                </strong>{" "}
+                away
+              </p>
+            </div>
+            <p className="text-4xl font-extrabold text-amber-300 compact:shrink-0 compact:text-xl">
+              +{result.score?.toLocaleString()} <span className="text-lg text-white/80 compact:text-xs">points</span>
             </p>
-            <p className="text-4xl font-extrabold text-amber-300">
-              +{result.score?.toLocaleString()} <span className="text-lg text-white/80">points</span>
-            </p>
-            <button type="button" onClick={nextRound} className={`${PRIMARY_BUTTON} w-full`}>
+            <button
+              type="button"
+              onClick={nextRound}
+              className={`${PRIMARY_BUTTON} w-full compact:w-auto compact:shrink-0 compact:rounded-lg compact:px-4 compact:py-2 compact:text-sm`}
+            >
               {isFinished ? "See final score" : "Next round"}
             </button>
           </section>

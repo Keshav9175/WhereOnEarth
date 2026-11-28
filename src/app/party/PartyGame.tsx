@@ -7,7 +7,7 @@ import { StreetViewPanorama } from "@/components/StreetViewPanorama";
 import { FORCED_LANDSCAPE_QUERY } from "@/lib/forcedLandscape";
 import type { ClientMessage, PartyView } from "@/lib/party/protocol";
 import type { Coordinates } from "@/types/geo";
-import { GLASS, PRIMARY_BUTTON } from "../play/gameStyles";
+import { GLASS, PRIMARY_BUTTON, RESULT_CARD } from "../play/gameStyles";
 import { GuessMapControls } from "../play/GuessMapControls";
 import { useGuessMapExpansion } from "../play/useGuessMapExpansion";
 import { useGuessMapSize } from "../play/useGuessMapSize";
@@ -225,13 +225,14 @@ export function PartyGame({ view, send, onLeave, clockOffset, error, online, sta
       {view.phase === "results" && view.result && (
         <section
           aria-live="polite"
-          className={`${GLASS} absolute bottom-6 left-1/2 z-[500] flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col items-center gap-1.5 px-5 py-4 text-center`}
+          className={`${RESULT_CARD} absolute bottom-6 left-1/2 z-[500] flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col items-center gap-1.5 px-5 py-4 text-center compact:bottom-2 compact:max-w-xl compact:gap-0.5 compact:rounded-xl compact:px-3 compact:py-2`}
         >
-          <p className="text-xs font-semibold tracking-[0.2em] text-amber-300/90 uppercase">
+          {/* Smaller on small screens (`compact:`), so the map stays visible. */}
+          <p className="text-xs font-semibold tracking-[0.2em] text-amber-300/90 uppercase compact:text-[10px]">
             Round {view.roundNumber} of {view.totalRounds}
           </p>
-          <h2 className="text-2xl font-extrabold">It was {view.result.country}</h2>
-          <p className="text-white/85">
+          <h2 className="text-2xl font-extrabold compact:text-base">It was {view.result.country}</h2>
+          <p className="text-white/85 compact:text-xs">
             {myRoundGuess ? (
               <>
                 Your guess was <strong className="text-white">{km(myRoundGuess.distanceKm)}</strong> away ·{" "}
@@ -244,7 +245,7 @@ export function PartyGame({ view, send, onLeave, clockOffset, error, online, sta
             )}
           </p>
           {roundBest && roundBest.playerId !== view.you && (
-            <p className="flex items-center gap-1.5 text-sm text-white/65">
+            <p className="flex items-center gap-1.5 text-sm text-white/65 compact:text-xs">
               Best:
               <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: players.get(roundBest.playerId)?.color }} />
               <span className="font-semibold text-white">{players.get(roundBest.playerId)?.name ?? "?"}</span>· {km(roundBest.distanceKm)} · +
