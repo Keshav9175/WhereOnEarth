@@ -29,7 +29,7 @@ function HealthBar({ health, players, view, align, ours }: { health: number; pla
         <div className="relative h-8 overflow-hidden rounded-xl bg-white/10" role="meter" aria-valuemin={0} aria-valuemax={START_HEALTH} aria-valuenow={health} aria-label={ours ? "Your health" : "Opponents' health"}>
           <div
             className={`absolute inset-y-0 rounded-xl transition-[width] duration-700 ease-out ${align === "right" ? "right-0" : "left-0"} ${
-              ours ? (low ? "bg-gradient-to-r from-amber-400 to-amber-500" : "bg-gradient-to-r from-sky-400 to-blue-600") : "bg-gradient-to-r from-rose-500 to-red-600"
+              ours ? (low ? "bg-gradient-to-r from-rose-400 to-rose-500" : "bg-gradient-to-r from-sky-400 to-blue-600") : "bg-gradient-to-r from-amber-400 to-orange-500"
             }`}
             style={{ width: `${percent}%` }}
           />
@@ -127,7 +127,7 @@ export function DuelHud({ view, clockOffset, onLeave }: { view: DuelView; clockO
       {/* Phones: both health bars as one compact strip under the clock. */}
       <div className="pointer-events-auto col-span-3 grid grid-cols-2 gap-2 sm:hidden">
         <p className={`${GLASS} rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums`}>You {view.health[ours].toLocaleString()}</p>
-        <p className={`${GLASS} rounded-xl px-3 py-1.5 text-right text-sm font-bold tabular-nums text-rose-200`}>Them {view.health[theirs].toLocaleString()}</p>
+        <p className={`${GLASS} rounded-xl px-3 py-1.5 text-right text-sm font-bold tabular-nums text-amber-200`}>Them {view.health[theirs].toLocaleString()}</p>
       </div>
     </header>
   );

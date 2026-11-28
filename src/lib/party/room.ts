@@ -48,7 +48,9 @@ type Round = {
 export const RESULTS_SECONDS = 3;
 export const LAST_GUESSER_SECONDS = 20;
 
-export const PLAYER_COLORS = ["#2563eb", "#dc2626", "#d97706", "#7c3aed", "#db2777", "#0891b2", "#65a30d", "#ea580c"];
+// Pin colours, one per player (in join order). NO red and nothing close to it: red is the real location's flag
+// (ANSWER_COLOR in pinSvg.ts), so a player's pin must never be mistaken for the answer (tested in room.test.ts).
+export const PLAYER_COLORS = ["#2563eb", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#65a30d", "#0d9488", "#4f46e5"];
 
 export class PartyError extends Error {}
 

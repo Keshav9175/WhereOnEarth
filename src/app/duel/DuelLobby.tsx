@@ -6,7 +6,7 @@ import { ERROR_TEXT } from "@/components/formStyles";
 import { GLASS_BUTTON, GLASS_CARD, GLASS_CHIP, GLASS_PRIMARY_BUTTON, GLASS_SECTION } from "@/components/ui/glass";
 import type { DuelClientMessage, DuelPlayer, DuelView } from "@/lib/duel/protocol";
 import { TEAM_SIZE } from "@/lib/duel/rules";
-import { displayName, duelTitle, sides } from "./duelUi";
+import { displayName, duelTitle, sides, THEIR_COLOR } from "./duelUi";
 
 function TeamColumn({ title, players, size, view, accent }: { title: string; players: DuelPlayer[]; size: number; view: DuelView; accent: string }) {
   const empty = Array.from({ length: Math.max(0, size - players.length) });
@@ -74,7 +74,7 @@ export function DuelLobby({ view, send, onLeave, error }: { view: DuelView; send
 
         <div className="grid gap-3 sm:grid-cols-2">
           <TeamColumn title="Your team" players={ourPlayers} size={size} view={view} accent="#2563eb" />
-          <TeamColumn title="Opponents" players={theirPlayers} size={size} view={view} accent="#dc2626" />
+          <TeamColumn title="Opponents" players={theirPlayers} size={size} view={view} accent={THEIR_COLOR} />
         </div>
 
         {view.mode === "2v2" && (

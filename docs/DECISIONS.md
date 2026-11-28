@@ -647,4 +647,8 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
   (before, the pins could end up off screen when the small guess map became the full-screen result map).
   `/profile` fits the screen from tablet size up; "Recent games" scrolls inside its own box with a sticky header.
 - **Tests:** `src/lib/avatars/avatarImage.test.ts`, `src/lib/map/pinSvg.test.ts` (198 tests in total).
+- **Update (owner, 2026-11-29):** the real-location flag is RED (`ANSWER_COLOR` in `pinSvg.ts`) and red is reserved for it:
+  party colours drop red and orange-red (teal and indigo added); duel opponents are amber (+ pink for a second
+  opponent) on the map AND in the duel screens. A test fails if any player colour's hue is within 20° of red.
+  Pins shown at 85 % (34×46 px): between the first pins (27×40) and full size.
 - **Status:** Accepted (2026-11-29).

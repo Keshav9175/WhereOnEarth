@@ -3,11 +3,12 @@ import { TEAM_SIZE, type DuelMode, type Team } from "@/lib/duel/rules";
 
 // Small helpers shared by the duel screens.
 
-// Your side is always blue, the other side red — whichever letter ("a"/"b") the server gave it.
+// Your side is always blue, the other side amber — whichever letter ("a"/"b") the server gave it.
+// Never red: red is the real location's flag (ANSWER_COLOR in pinSvg.ts).
 export const OUR_COLOR = "#2563eb";
 export const OUR_TEAMMATE_COLOR = "#0ea5e9";
-export const THEIR_COLOR = "#dc2626";
-export const THEIR_SECOND_COLOR = "#f97316";
+export const THEIR_COLOR = "#d97706";
+export const THEIR_SECOND_COLOR = "#db2777";
 
 export const modeLabel = (mode: DuelMode) => (mode === "1v1" ? "1 vs 1" : "2 vs 2");
 export const duelTitle = (view: Pick<DuelView, "mode" | "ranked" | "code">) =>

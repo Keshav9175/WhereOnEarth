@@ -1,9 +1,45 @@
 import { describe, expect, it } from "vitest";
-import { ANSWER_PIN_SVG, GUESS_PIN_SVG, guessPinSvg, numberedAnswerPinSvg, PIN_HEIGHT, PIN_TIP_Y, PIN_WIDTH, playerPinSvg } from "./pinSvg";
+import { OUR_COLOR, OUR_TEAMMATE_COLOR, THEIR_COLOR, THEIR_SECOND_COLOR } from "@/app/duel/duelUi";
+import { PLAYER_COLORS } from "@/lib/party/room";
+import {
+  ANSWER_COLOR,
+  ANSWER_PIN_SVG,
+  GUESS_PIN_SVG,
+  guessPinSvg,
+  numberedAnswerPinSvg,
+  PIN_HEIGHT,
+  PIN_TIP_Y,
+  PIN_WIDTH,
+  playerPinSvg,
+} from "./pinSvg";
+
+// The hue (0–360°) of a "#rrggbb" colour: red is around 0° / 360°.
+function hue(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const delta = max - Math.min(r, g, b);
+  if (delta === 0) return 0;
+  const h = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+  return (h * 60 + 360) % 360;
+}
+const looksRed = (hex: string) => hue(hex) < 20 || hue(hex) > 340;
+
+describe("colours", () => {
+  it("makes the real location's flag red", () => {
+    expect(looksRed(ANSWER_COLOR)).toBe(true);
+    expect(ANSWER_PIN_SVG).toContain(`fill="${ANSWER_COLOR}"`);
+  });
+
+  it("never gives a player a red (or nearly red) pin, in party mode or in duels", () => {
+    for (const color of [...PLAYER_COLORS, OUR_COLOR, OUR_TEAMMATE_COLOR, THEIR_COLOR, THEIR_SECOND_COLOR]) {
+      expect(looksRed(color), `${color} looks red`).toBe(false);
+    }
+  });
+});
 
 describe("guess pin and answer flag", () => {
-  it("shows pins at full size on a 40×54 grid, anchored at the tip", () => {
-    expect([PIN_WIDTH, PIN_HEIGHT, PIN_TIP_Y]).toEqual([40, 54, 50]);
+  it("shows pins at 85 % of the 40×54 grid (34×46 px), anchored at the tip", () => {
+    expect([PIN_WIDTH, PIN_HEIGHT, PIN_TIP_Y]).toEqual([34, 46, 43]);
   });
 
   it("draws the plain guess pin as a teardrop with a hole and no label", () => {
@@ -41,8 +77,8 @@ describe("guess pin and answer flag", () => {
 
 describe("playerPinSvg", () => {
   it("shows the player's first letter, upper-cased", () => {
-    expect(playerPinSvg("#dc2626", "keshav", "p1")).toContain(">K</text>");
-    expect(playerPinSvg("#dc2626", "Émile", "p2")).toContain(">É</text>");
+    expect(playerPinSvg("#d97706", "keshav", "p1")).toContain(">K</text>");
+    expect(playerPinSvg("#d97706", "Émile", "p2")).toContain(">É</text>");
   });
 
   it("never puts markup from a name or colour into the SVG", () => {
@@ -53,12 +89,12 @@ describe("playerPinSvg", () => {
   });
 
   it("uses a question mark when the name has no letters", () => {
-    expect(playerPinSvg("#dc2626", "!!!", "p4")).toContain(">?</text>");
+    expect(playerPinSvg("#d97706", "!!!", "p4")).toContain(">?</text>");
   });
 
   it("shows the player's picture instead of the letter, in the player's own colour", () => {
-    const svg = playerPinSvg("#dc2626", "keshav", "p5", { kind: "mascot", id: "globo" });
-    expect(svg).toContain('fill="#dc2626"');
+    const svg = playerPinSvg("#d97706", "keshav", "p5", { kind: "mascot", id: "globo" });
+    expect(svg).toContain('fill="#d97706"');
     expect(svg).toContain("clip-path");
     expect(svg).not.toContain("<text");
   });

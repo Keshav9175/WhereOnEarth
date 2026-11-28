@@ -6,16 +6,16 @@ import { mascotSvg, type AvatarRef } from "@/lib/avatars/mascots";
 //   (mascot or uploaded, D-037) in a white ring; without a picture, a white hole (single player), their initial
 //   (party) or the round number (end-of-game map). The pin's COLOUR tells players apart, so two players with the
 //   same mascot still have different pins.
-// - The real location: a short flag planted on the spot (the pole's foot is exactly on the point).
+// - The real location: a short RED flag planted on the spot (the pole's foot is exactly on the point).
 // No gloss, no gradient — depth comes from a soft drop shadow and a blurred shadow on the GROUND under
 // the tip, so the pin looks planted on the map instead of floating above it.
 
-// Every pin and the flag are drawn on the same 40×54 grid and shown at full size (40×54 px).
-// Change PIN_SCALE to resize every pin in the game.
+// Every pin and the flag are drawn on the same 40×54 grid and shown at 85 % (34×46 px): bigger than the first
+// pins (27×40), a little smaller than full size (owner, 2026-11-29). Change PIN_SCALE to resize every pin.
 const GRID_WIDTH = 40;
 const GRID_HEIGHT = 54;
 export const PIN_VIEWBOX = `0 0 ${GRID_WIDTH} ${GRID_HEIGHT}`;
-const PIN_SCALE = 1;
+const PIN_SCALE = 0.85;
 export const PIN_WIDTH = Math.round(GRID_WIDTH * PIN_SCALE);
 export const PIN_HEIGHT = Math.round(GRID_HEIGHT * PIN_SCALE);
 // The tip of the pin (in displayed pixels, from the top). The ground shadow sits just below it, so map
@@ -24,7 +24,9 @@ const TIP_IN_GRID = 50;
 export const PIN_TIP_Y = Math.round(TIP_IN_GRID * PIN_SCALE);
 
 const GUESS_COLOR = "#2563eb"; // blue
-const ANSWER_COLOR = "#16a34a"; // green
+// The real location's flag is RED, and red is reserved for it: no player's pin is ever red (or close to it) — see
+// PLAYER_COLORS in src/lib/party/room.ts and the duel colours in src/app/duel/duelUi.ts (tested).
+export const ANSWER_COLOR = "#dc2626";
 
 // A round head (centre 20,19, radius 17) narrowing to the tip at the bottom.
 // Exported so other screens (the party standings) can draw the very same pin as a legend (with PIN_VIEWBOX).

@@ -65,7 +65,7 @@ export function DuelIntro({ view, clockOffset }: { view: DuelView; clockOffset: 
             <Names players={ourPlayers} view={view} align="left" />
           </div>
           <Swords aria-label="versus" className="size-10 text-amber-300" />
-          <div className="rounded-2xl border-r-4 border-red-500 bg-red-500/10 p-4">
+          <div className="rounded-2xl border-r-4 border-amber-500 bg-amber-500/10 p-4">
             <Names players={theirPlayers} view={view} align="right" />
           </div>
         </div>
@@ -104,8 +104,8 @@ export function DuelRoundCard({ view, clockOffset }: { view: DuelView; clockOffs
           <span className="block text-xs font-semibold text-blue-100">{view.mode === "2v2" ? "Your team" : "You"}</span>
           <span className="text-3xl font-extrabold text-white tabular-nums">{result.teamScores[ours].toLocaleString()}</span>
         </p>
-        <p className="rounded-xl bg-red-600/35 px-3 py-2.5 ring-1 ring-red-400/50">
-          <span className="block text-xs font-semibold text-red-100">{view.mode === "2v2" ? "Their team" : "Opponent"}</span>
+        <p className="rounded-xl bg-amber-600/35 px-3 py-2.5 ring-1 ring-amber-400/50">
+          <span className="block text-xs font-semibold text-amber-100">{view.mode === "2v2" ? "Their team" : "Opponent"}</span>
           <span className="text-3xl font-extrabold text-white tabular-nums">{result.teamScores[theirs].toLocaleString()}</span>
         </p>
       </div>
