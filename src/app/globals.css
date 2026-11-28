@@ -228,8 +228,7 @@ body {
     display: grid !important;
   }
 
-  [role="toolbar"][aria-label="Map size"],
-  .guess-map-info {
+  [role="toolbar"][aria-label="Map size"] {
     display: none !important;
   }
 

@@ -16,7 +16,10 @@ import { pickGameLocations } from "@/server/services/gameService";
 // (D-034). The duel rules live in src/lib/duel/ (tested); this file handles connections, queues and timers.
 
 const PARTY_SECRET = process.env.PARTY_SECRET ?? "";
-const REJOIN_GRACE_MS = 30_000; // a dropped player keeps their seat this long (then their team plays on without them)
+// A player who presses Leave is out at once — in 1 vs 1 the opponent wins straight away. A player whose
+// connection DROPS (tab closed, network lost) keeps their seat only this long — just enough for a page refresh —
+// then they're out the same way. (The server can't tell a closed tab from a refresh.)
+const REJOIN_GRACE_MS = 10_000;
 const LOBBY_GRACE_MS = 60_000; // in a private lobby, nobody's waiting on you yet
 const FINISHED_DUEL_TTL_MS = 2 * 60_000; // the final screen stays rejoinable this long
 const MESSAGES_PER_10S = 40; // flood protection per connection

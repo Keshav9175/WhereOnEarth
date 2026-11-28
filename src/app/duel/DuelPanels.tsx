@@ -2,12 +2,43 @@
 
 import { Crown, Home, LoaderCircle, RotateCcw, Swords, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { GLASS_BUTTON, GLASS_CARD, GLASS_PRIMARY_BUTTON } from "@/components/ui/glass";
 import type { DuelPlayer, DuelView } from "@/lib/duel/protocol";
 import { START_HEALTH } from "@/lib/duel/rules";
-import { GLASS } from "../play/gameStyles";
+import { RESULT_CARD } from "../play/gameStyles";
 import { displayName, duelTitle, sides } from "./duelUi";
-import { useSecondsUntil } from "./DuelHud";
+
+// "Next round starting…": a slim bar that empties until the next round begins — words and a bar, no seconds,
+// so it can't be mistaken for the round clock (which only shows while a round is played).
+function NextRoundBar({ nextAt, clockOffset, label }: { nextAt: number | null; clockOffset: number; label: string }) {
+  const barRef = useRef<HTMLDivElement>(null);
+  // The clock difference is read once when the bar starts (later updates mustn't restart the animation).
+  const offsetRef = useRef(clockOffset);
+  useEffect(() => {
+    offsetRef.current = clockOffset;
+  });
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar || nextAt === null || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const remaining = Math.max(0, nextAt - (Date.now() + offsetRef.current));
+    const animation = bar.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], {
+      duration: remaining,
+      easing: "linear",
+      fill: "forwards",
+    });
+    return () => animation.cancel();
+  }, [nextAt]);
+
+  return (
+    <div className="flex w-full flex-col items-center gap-1.5">
+      <p className="text-xs font-semibold tracking-wide text-white/70">{label}</p>
+      <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+        <div ref={barRef} className="h-full origin-left rounded-full bg-gradient-to-r from-sky-400 to-blue-500" />
+      </div>
+    </div>
+  );
+}
 
 function Names({ players, view, align }: { players: DuelPlayer[]; view: DuelView; align: "left" | "right" }) {
   return (
@@ -25,7 +56,6 @@ function Names({ players, view, align }: { players: DuelPlayer[]; view: DuelView
 // "You vs them" for a few seconds before round 1.
 export function DuelIntro({ view, clockOffset }: { view: DuelView; clockOffset: number }) {
   const { ourPlayers, theirPlayers } = sides(view);
-  const seconds = useSecondsUntil(view.nextAt, clockOffset);
   return (
     <div className="absolute inset-0 z-[550] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
       <div className={`${GLASS_CARD} flex w-full max-w-2xl flex-col items-center gap-5 p-6 sm:p-8`} aria-live="polite">
@@ -39,16 +69,17 @@ export function DuelIntro({ view, clockOffset }: { view: DuelView; clockOffset: 
             <Names players={theirPlayers} view={view} align="right" />
           </div>
         </div>
-        <p className="text-white/75">
-          {START_HEALTH.toLocaleString()} health each · round 1 in <strong className="text-white tabular-nums">{seconds ?? 0}s</strong>
-        </p>
+        <p className="text-white/75">{START_HEALTH.toLocaleString()} health each</p>
+        <div className="w-full max-w-xs">
+          <NextRoundBar nextAt={view.nextAt} clockOffset={clockOffset} label="Get ready — round 1 is about to start" />
+        </div>
       </div>
     </div>
   );
 }
 
 // After each round: both sides' best score, and who lost how much health.
-export function DuelRoundCard({ view }: { view: DuelView }) {
+export function DuelRoundCard({ view, clockOffset }: { view: DuelView; clockOffset: number }) {
   const result = view.result;
   if (!result) return null;
   const { ours, theirs } = sides(view);
@@ -59,28 +90,38 @@ export function DuelRoundCard({ view }: { view: DuelView }) {
       ? `You lose ${damage.amount.toLocaleString()} health`
       : `They lose ${damage.amount.toLocaleString()} health`;
 
+  // A nearly solid dark card (RESULT_CARD): it sits on the bright map, where see-through glass washed out.
   return (
     <section
       aria-live="polite"
-      className={`${GLASS} absolute bottom-6 left-1/2 z-[500] flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col items-center gap-3 p-5 text-center`}
+      className={`${RESULT_CARD} absolute bottom-6 left-1/2 z-[500] flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col items-center gap-3 p-5 text-center`}
     >
-      <p className="text-sm tracking-[0.2em] text-white/70 uppercase">
+      <p className="text-sm font-semibold tracking-[0.18em] text-white/85 uppercase">
         Round {result.roundNumber} · it was <strong className="text-white normal-case tracking-normal">{result.country}</strong>
       </p>
       <div className="grid w-full grid-cols-2 gap-3">
-        <p className="rounded-xl bg-blue-500/15 px-3 py-2">
-          <span className="block text-xs text-white/70">{view.mode === "2v2" ? "Your team" : "You"}</span>
-          <span className="text-2xl font-extrabold tabular-nums">{result.teamScores[ours].toLocaleString()}</span>
+        <p className="rounded-xl bg-blue-600/35 px-3 py-2.5 ring-1 ring-blue-400/50">
+          <span className="block text-xs font-semibold text-blue-100">{view.mode === "2v2" ? "Your team" : "You"}</span>
+          <span className="text-3xl font-extrabold text-white tabular-nums">{result.teamScores[ours].toLocaleString()}</span>
         </p>
-        <p className="rounded-xl bg-red-500/15 px-3 py-2">
-          <span className="block text-xs text-white/70">{view.mode === "2v2" ? "Their team" : "Opponent"}</span>
-          <span className="text-2xl font-extrabold tabular-nums">{result.teamScores[theirs].toLocaleString()}</span>
+        <p className="rounded-xl bg-red-600/35 px-3 py-2.5 ring-1 ring-red-400/50">
+          <span className="block text-xs font-semibold text-red-100">{view.mode === "2v2" ? "Their team" : "Opponent"}</span>
+          <span className="text-3xl font-extrabold text-white tabular-nums">{result.teamScores[theirs].toLocaleString()}</span>
         </p>
       </div>
-      <p className={`text-lg font-bold ${!damage ? "text-white" : damage.team === ours ? "text-rose-300" : "text-emerald-300"}`}>
+      <p
+        className={`rounded-full px-4 py-1.5 text-lg font-bold ring-1 ${
+          !damage
+            ? "bg-white/10 text-white ring-white/25"
+            : damage.team === ours
+              ? "bg-rose-500/20 text-rose-200 ring-rose-400/50"
+              : "bg-emerald-500/20 text-emerald-200 ring-emerald-400/50"
+        }`}
+      >
         {line}
-        {damage && result.multiplier > 1 && <span className="ml-1 text-sm text-amber-200">(×{result.multiplier})</span>}
+        {damage && result.multiplier > 1 && <span className="ml-1.5 text-sm text-amber-200">(×{result.multiplier})</span>}
       </p>
+      <NextRoundBar nextAt={view.nextAt} clockOffset={clockOffset} label="Next round starting…" />
     </section>
   );
 }

@@ -485,6 +485,9 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
   the blue main button. Party mode was left as it was because another session was editing the party files.
 - **Not verified yet:** the live Google map (no `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` in this checkout's `.env.local`),
   including whether Terrain draws with the vector `DEMO_MAP_ID` (Google's docs don't say).
+- **Update (owner, 2026-11-29):** the "Singleplayer · World" strip under the map is removed (not needed). Round result
+  cards on the map use `RESULT_CARD` (nearly solid dark, `gameStyles.ts`): see-through glass washed out over the
+  bright map.
 - **Status:** Accepted (2026-11-28). Tests: `src/lib/map/pinSvg.test.ts`, `src/lib/map/mapStyle.test.ts`.
 
 ## D-031 — Party screens in frosted glass (glassmorphism)
@@ -564,6 +567,12 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
 - **Tests:** 30 unit tests (`rules`, `duelRoom`, `matchmaker`) + a scripted WebSocket run (queue → match → rounds →
   damage → end; ranked ratings; 2 vs 2 best guess and forfeit; private code, rejoin, forfeit; guests and forged passes
   refused for ranked, unranked, create and join; party still on "/"; foreign origins refused) — 28 checks.
+- **Update (owner, 2026-11-29):** no countdown clock between rounds or before round 1 (it was mistaken for the
+  round clock) — the round card / intro show "Next round starting…" with a slim bar that empties, no seconds; the
+  clock and "×N damage" only show while a round is played. Back button: a centred popup (`ConfirmDialog`, shared with
+  single player and party) only while a round is being played; on a round's results or the final screen it leaves
+  at once. A player who presses Leave loses at once (1 vs 1: the opponent wins); a dropped connection keeps the seat
+  only 10 s (was 30 s) for a refresh, then the same. Scripted run: 30 checks (drop → win after 10.0 s; Leave → 2 ms).
 - **Status:** Accepted (2026-11-28).
 
 ## D-035 — Rotated phones: rotate on every upright phone, and own the map gestures while rotated

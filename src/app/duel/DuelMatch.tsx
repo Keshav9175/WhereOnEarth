@@ -5,20 +5,17 @@ import { Check, MapPin } from "lucide-react";
 import { GoogleGameMap, type GameMapView, type PartyMapRound } from "@/components/GoogleGameMap";
 import { StreetViewPanorama } from "@/components/StreetViewPanorama";
 import type { DuelClientMessage, DuelRoundResult, DuelView } from "@/lib/duel/protocol";
-import { DEFAULT_MAP_ID, findMap } from "@/lib/maps/catalog";
 import type { Coordinates } from "@/types/geo";
 import { GLASS, guessButtonClass } from "../play/gameStyles";
 import { GuessMapControls } from "../play/GuessMapControls";
-import { GuessMapInfoBar } from "../play/GuessMapInfoBar";
 import { useGuessMapExpansion } from "../play/useGuessMapExpansion";
 import { useGuessMapSize } from "../play/useGuessMapSize";
 import { DuelHud } from "./DuelHud";
 import { DuelFinal, DuelIntro, DuelRoundCard } from "./DuelPanels";
-import { displayName, duelTitle, playerColor } from "./duelUi";
+import { displayName, playerColor } from "./duelUi";
 
 // Same growing guess map as single player and party mode (D-030).
 const GROW_MOTION = "transition-[width,height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]";
-const WORLD = findMap(DEFAULT_MAP_ID)!;
 
 function toMapRound(view: DuelView, result: DuelRoundResult): PartyMapRound {
   return {
@@ -113,7 +110,6 @@ export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, error
             <GuessMapControls size={mapSize} mobileExpanded={mobileMapExpanded} onToggleMobile={() => setMobileMapExpanded((open) => !open)} />
           )}
         </div>
-        {view.phase === "round" && <GuessMapInfoBar mode={duelTitle(view)} map={WORLD} />}
       </section>
 
       {view.phase === "round" && (
@@ -139,7 +135,7 @@ export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, error
       )}
 
       {view.phase === "intro" && <DuelIntro view={view} clockOffset={clockOffset} />}
-      {view.phase === "results" && <DuelRoundCard view={view} />}
+      {view.phase === "results" && <DuelRoundCard view={view} clockOffset={clockOffset} />}
       {view.phase === "final" && <DuelFinal view={view} onPlayAgain={onPlayAgain} />}
 
       {error && (

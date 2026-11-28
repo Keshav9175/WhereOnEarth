@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowLeft, Check, UserRound, X } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeft, Check, UserRound } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { MAX_SCORE } from "@/lib/game/scoring";
 import type { PartyPlayer, PartyView } from "@/lib/party/protocol";
 import { GLASS } from "../play/gameStyles";
@@ -35,33 +36,31 @@ function ScoreCard({ player, maxTotal, align, label }: { player: PartyPlayer; ma
 }
 
 // "Leave the party": the first click asks, the second leaves (an accidental click mustn't drop you out).
-function LeaveButton({ onLeave }: { onLeave: () => void }) {
+// "Leave the party": while a round is being played it asks first, in a popup in the middle of the screen (an
+// accidental click mustn't drop you out) — the same popup single player and duels use. Once the round is over
+// (results), it leaves straight away.
+function LeaveButton({ onLeave, confirm }: { onLeave: () => void; confirm: boolean }) {
   const [asking, setAsking] = useState(false);
-  useEffect(() => {
-    if (!asking) return;
-    const timer = window.setTimeout(() => setAsking(false), 3000);
-    return () => window.clearTimeout(timer);
-  }, [asking]);
-
-  return asking ? (
-    <div className={`${GLASS} flex items-center gap-1 rounded-full p-1 pl-3 text-sm`}>
-      <span className="font-semibold">Leave party?</span>
-      <button type="button" onClick={onLeave} className="cursor-pointer rounded-full bg-rose-500 px-3 py-1 font-bold hover:bg-rose-400">
-        Leave
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => (confirm ? setAsking(true) : onLeave())}
+        aria-label="Leave the party"
+        aria-haspopup="dialog"
+        className="grid size-11 cursor-pointer place-items-center rounded-full border border-white/15 bg-slate-950/70 shadow-xl backdrop-blur-md hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-amber-300"
+      >
+        <ArrowLeft aria-hidden="true" className="size-5" />
       </button>
-      <button type="button" onClick={() => setAsking(false)} aria-label="Stay" className="grid size-7 cursor-pointer place-items-center rounded-full hover:bg-white/10">
-        <X aria-hidden="true" className="size-4" />
-      </button>
-    </div>
-  ) : (
-    <button
-      type="button"
-      onClick={() => setAsking(true)}
-      aria-label="Leave the party"
-      className="grid size-11 cursor-pointer place-items-center rounded-full border border-white/15 bg-slate-950/70 shadow-xl backdrop-blur-md hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-amber-300"
-    >
-      <ArrowLeft aria-hidden="true" className="size-5" />
-    </button>
+      <ConfirmDialog
+        open={asking}
+        title="Leave the party?"
+        message="You'll leave this game. To play again, you'll need the party code."
+        confirmLabel="Leave"
+        onConfirm={onLeave}
+        onCancel={() => setAsking(false)}
+      />
+    </>
   );
 }
 
@@ -78,6 +77,8 @@ type PartyHudProps = {
 // - 2 players (a duel): your score bar on the left, your opponent's on the right, the clock in the middle;
 // - otherwise: just the leave button and how many are playing on the left, the clock on the right.
 //   Scores stay hidden until the final standings, so the screen stays clear with 3 or 100 players.
+// The clock only shows while a round is played (`calm` = the results): a "next round in 3s" countdown there was
+// mistaken for the round clock — the results card's thin bar already shows the wait.
 export function PartyHud({ view, secondsLeft, centerLabel, calm = false, onLeave }: PartyHudProps) {
   const me = view.players.find((player) => player.id === view.you);
   const opponent = view.players.find((player) => player.id !== view.you);
@@ -101,12 +102,12 @@ export function PartyHud({ view, secondsLeft, centerLabel, calm = false, onLeave
     return (
       <header className="mobile-party-hud pointer-events-none absolute inset-x-0 top-0 z-[600] grid grid-cols-[1fr_auto_1fr] items-start gap-2 p-3 sm:p-4">
         <div className="pointer-events-auto flex items-start gap-2">
-          <LeaveButton onLeave={onLeave} />
+          <LeaveButton onLeave={onLeave} confirm={!calm} />
           <div className="hidden sm:block">
             <ScoreCard player={me} maxTotal={maxTotal} align="left" label="You" />
           </div>
         </div>
-        {clock}
+        {calm ? <div /> : clock}
         <div className="pointer-events-auto flex justify-end">
           <div className="hidden sm:block">
             <ScoreCard player={opponent} maxTotal={maxTotal} align="right" label={opponent.name} />
@@ -119,7 +120,7 @@ export function PartyHud({ view, secondsLeft, centerLabel, calm = false, onLeave
   return (
     <header className="mobile-party-hud pointer-events-none absolute inset-x-0 top-0 z-[600] flex items-start justify-between gap-2 p-3 sm:p-4">
       <div className="pointer-events-auto flex items-center gap-2">
-        <LeaveButton onLeave={onLeave} />
+        <LeaveButton onLeave={onLeave} confirm={!calm} />
         <p
           className={`${GLASS} flex items-center gap-1.5 rounded-full px-3 py-2 text-base font-bold tabular-nums`}
           title={`${view.players.length} players`}
@@ -129,7 +130,7 @@ export function PartyHud({ view, secondsLeft, centerLabel, calm = false, onLeave
           <span className="sr-only">players</span>
         </p>
       </div>
-      {clock}
+      {!calm && clock}
     </header>
   );
 }

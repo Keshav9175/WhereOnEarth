@@ -14,9 +14,8 @@ import type { GameMap } from "@/lib/maps/catalog";
 import { ExitGameButton } from "./ExitGameButton";
 import { MapSwitcher, type CountryChoice } from "./MapSwitcher";
 import { GameSummary } from "./GameSummary";
-import { GLASS, guessButtonClass, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./gameStyles";
+import { GLASS, guessButtonClass, PRIMARY_BUTTON, RESULT_CARD, SECONDARY_BUTTON } from "./gameStyles";
 import { GuessMapControls } from "./GuessMapControls";
-import { GuessMapInfoBar } from "./GuessMapInfoBar";
 import { useGuessMapExpansion } from "./useGuessMapExpansion";
 import { useGuessMapSize } from "./useGuessMapSize";
 
@@ -237,7 +236,7 @@ export function PlayGame({ map, countryMaps }: PlayGameProps) {
         className={`absolute flex flex-col overflow-hidden ${mapBox}`}
         ref={mapBoxRef}
       >
-        {/* The map takes all the room left above the info strip. Its controls float over the map only. */}
+        {/* The map fills its box; its controls float over it. */}
         <div className="relative min-h-0 flex-1">
           <GoogleGameMap view={mapView} />
           {mapView.mode === "guess" && (
@@ -248,7 +247,6 @@ export function PlayGame({ map, countryMaps }: PlayGameProps) {
             />
           )}
         </div>
-        {mapView.mode === "guess" && <GuessMapInfoBar mode="Singleplayer" map={map} />}
       </section>
 
       {/* ---------- Guessing: the Guess button under the map (same width, grows with it) ---------- */}
@@ -277,9 +275,9 @@ export function PlayGame({ map, countryMaps }: PlayGameProps) {
         <>
           <section
             aria-live="polite"
-            className={`${GLASS} absolute bottom-8 left-1/2 z-[500] flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col items-center gap-3 p-5 text-center`}
+            className={`${RESULT_CARD} absolute bottom-8 left-1/2 z-[500] flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col items-center gap-3 p-5 text-center`}
           >
-            <p className="text-sm tracking-[0.2em] text-white/70 uppercase">It was</p>
+            <p className="text-sm font-semibold tracking-[0.2em] text-white/85 uppercase">It was</p>
             <p className="text-3xl font-extrabold">{result.country}</p>
             <p className="text-white/85">
               Your guess was{" "}
@@ -314,7 +312,8 @@ export function PlayGame({ map, countryMaps }: PlayGameProps) {
           Google's remaining controls (zoom, compass) and its logo/credits sit lower down, never covered. */}
       <header className="mobile-game-hud pointer-events-none absolute inset-x-0 top-0 z-[600] flex items-start justify-between gap-3 p-3 sm:p-4">
         <div className="flex items-center gap-2">
-          <ExitGameButton inProgress={game !== null && !isFinished} />
+          {/* Asks first only while you're guessing; once a round is over it goes straight home. */}
+          <ExitGameButton inProgress={guessing} />
           <div className={`${GLASS} hidden px-3 py-2 sm:block`}>
             <Image src={logo} alt="WhereOnEarth" className="h-7 w-auto" />
           </div>

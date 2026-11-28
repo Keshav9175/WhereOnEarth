@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, WifiOff, X } from "lucide-react";
+import { ArrowLeft, Check, WifiOff } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import type { DuelPlayer, DuelView } from "@/lib/duel/protocol";
 import { START_HEALTH } from "@/lib/duel/rules";
 import { GLASS } from "../play/gameStyles";
@@ -55,66 +56,66 @@ function HealthBar({ health, players, view, align, ours }: { health: number; pla
 }
 
 // "Leave the duel": the first click asks, the second leaves (mid-duel, leaving forfeits).
-function LeaveButton({ onLeave, forfeits }: { onLeave: () => void; forfeits: boolean }) {
+// The back button. While a round is being played (or about to start) it asks first, in a popup in the middle of
+// the screen. Once the round is over — its results, or the end of the duel — it leaves straight away.
+// Leaving before the end of the duel = losing it (the opponent wins at once).
+function LeaveButton({ onLeave, confirm, ranked }: { onLeave: () => void; confirm: boolean; ranked: boolean }) {
   const [asking, setAsking] = useState(false);
-  useEffect(() => {
-    if (!asking) return;
-    const timer = window.setTimeout(() => setAsking(false), 3000);
-    return () => window.clearTimeout(timer);
-  }, [asking]);
-
-  return asking ? (
-    <div className={`${GLASS} flex items-center gap-1 rounded-full p-1 pl-3 text-sm`}>
-      <span className="font-semibold">{forfeits ? "Give up?" : "Leave?"}</span>
-      <button type="button" onClick={onLeave} className="cursor-pointer rounded-full bg-rose-500 px-3 py-1 font-bold hover:bg-rose-400">
-        {forfeits ? "Forfeit" : "Leave"}
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => (confirm ? setAsking(true) : onLeave())}
+        aria-label="Leave the duel"
+        aria-haspopup={confirm ? "dialog" : undefined}
+        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-white/15 bg-slate-950/70 shadow-xl backdrop-blur-md hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-white"
+      >
+        <ArrowLeft aria-hidden="true" className="size-5" />
       </button>
-      <button type="button" onClick={() => setAsking(false)} aria-label="Stay" className="grid size-7 cursor-pointer place-items-center rounded-full hover:bg-white/10">
-        <X aria-hidden="true" className="size-4" />
-      </button>
-    </div>
-  ) : (
-    <button
-      type="button"
-      onClick={() => setAsking(true)}
-      aria-label="Leave the duel"
-      className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-white/15 bg-slate-950/70 shadow-xl backdrop-blur-md hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-white"
-    >
-      <ArrowLeft aria-hidden="true" className="size-5" />
-    </button>
+      <ConfirmDialog
+        open={asking}
+        title="Leave this duel?"
+        message={ranked ? "Leaving now counts as a loss, and your rating goes down." : "Leaving now means you lose this duel."}
+        confirmLabel="Leave"
+        onConfirm={onLeave}
+        onCancel={() => setAsking(false)}
+      />
+    </>
   );
 }
 
-// The top of the duel screen: your side's health on the left, theirs on the right, the clock in the middle
-// (with the damage multiplier once it kicks in).
+// The top of the duel screen: your side's health on the left, theirs on the right, and — only while a round is
+// being played — the round clock in the middle (with the damage multiplier once it kicks in). Between rounds
+// there is NO clock: a countdown there looked like the game clock. The round card shows a slim bar instead.
 export function DuelHud({ view, clockOffset, onLeave }: { view: DuelView; clockOffset: number; onLeave: () => void }) {
   const { ours, theirs, ourPlayers, theirPlayers } = sides(view);
   const inRound = view.phase === "round";
-  const secondsLeft = useSecondsUntil(inRound ? view.endsAt : view.nextAt, clockOffset);
+  const secondsLeft = useSecondsUntil(inRound ? view.endsAt : null, clockOffset);
   const urgent = inRound && secondsLeft !== null && secondsLeft <= 10;
-  const label = inRound ? `Round ${view.roundNumber}` : view.phase === "results" ? "Next round in" : "Starting in";
 
   return (
     <header className="mobile-party-hud pointer-events-none absolute inset-x-0 top-0 z-[600] grid grid-cols-[1fr_auto_1fr] items-start gap-2 p-3 sm:p-4">
       <div className="pointer-events-auto flex items-start gap-2">
-        <LeaveButton onLeave={onLeave} forfeits={view.phase !== "final"} />
+        <LeaveButton onLeave={onLeave} confirm={view.phase === "round" || view.phase === "intro"} ranked={view.ranked} />
         <div className="hidden min-w-0 flex-1 sm:block">
           <HealthBar health={view.health[ours]} players={ourPlayers} view={view} align="left" ours />
         </div>
       </div>
 
-      {view.phase !== "final" && (
+      {inRound ? (
         <div
           className={`mobile-party-clock pointer-events-auto flex min-w-28 flex-col items-center rounded-2xl border px-5 py-2 shadow-xl backdrop-blur-md transition-colors ${
-            urgent ? "border-rose-300/50 bg-rose-700/80" : inRound ? "border-white/15 bg-emerald-800/80" : "border-white/15 bg-blue-800/80"
+            urgent ? "border-rose-300/50 bg-rose-700/80" : "border-white/15 bg-emerald-800/80"
           }`}
         >
-          <span className="text-xs font-semibold tracking-wide text-white/80">{label}</span>
+          <span className="text-xs font-semibold tracking-wide text-white/80">Round {view.roundNumber}</span>
           <span className="mobile-party-clock-value text-3xl font-extrabold tabular-nums">{secondsLeft === null ? "–" : `${secondsLeft}s`}</span>
-          {view.multiplier > 1 && view.phase !== "intro" && (
+          {view.multiplier > 1 && (
             <span className="mt-0.5 rounded-full bg-amber-400/90 px-2 text-xs font-extrabold text-slate-950">×{view.multiplier} damage</span>
           )}
         </div>
+      ) : (
+        <div />
       )}
 
       <div className="pointer-events-auto col-start-3 flex justify-end">
