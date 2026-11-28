@@ -591,3 +591,24 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
   steps, tap pin within 4px; unrotated landscape unchanged. Not verifiable there: walking by tapping the road (it
   doesn't happen in headless Chrome even unrotated) — check on a real phone.
 - **Status:** Accepted (2026-11-29).
+
+## D-036 — Other players only ever see the unique username (security review fix; amends D-027)
+
+- **Problem (security review, 2026-11-29):** everything other people see (public leaderboard, party and duel
+  names via the signed party ticket, the party join screen) used the account's `name`. D-027 assumed `name` always
+  equals the username, but only browser code kept it that way:
+  1. **Real names leaked:** Better Auth fills `name` from Google's profile (the person's real full name). A Google
+     player who leaves `/choose-username` keeps it, and it was shown on the leaderboard and to random duel opponents.
+  2. **Impersonation:** any signed-in player can set `name` (and `displayUsername`) to anything through Better Auth's
+     `POST /api/auth/update-user`, e.g. another player's username, and then appear as them.
+- **Decision:** one rule, `publicUsername()` in `src/lib/username.ts` (tested): the public name is the unique,
+  validated `username`; its typed capitals (`displayUsername`) are used only if they spell the same username; no
+  username → no public name. Used by `src/server/session.ts`, the party ticket route (blank without a username:
+  parties then use the typed name, duels show "Player"), the leaderboard (accounts without a username show
+  "Unknown player"), and the party join screen. `name` is now only shown to the player themself (top bar, profile,
+  `/api/me`, emails).
+- **Checked clean in the same review:** no secrets in client code, bundles, `public/` or git history; API routes
+  return only whitelisted fields (no emails/ids of other players, answers only after guessing); party/duel messages
+  carry no user ids, tokens or IPs, and other players' guesses only after the round; ticket = HMAC-SHA256,
+  constant-time compare, 5-minute expiry; all inputs validated with zod; the only `innerHTML` takes sanitised input.
+- **Status:** Accepted (2026-11-29).

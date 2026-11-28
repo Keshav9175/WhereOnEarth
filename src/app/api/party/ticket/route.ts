@@ -19,7 +19,10 @@ export async function GET(request: Request) {
       return Response.json({ error: "Not signed in." }, { status: 401 });
     }
     return Response.json(
-      { ticket: createTicket({ id: user.id, name: user.name }, secret) },
+      // The pass carries the public username only — never `name` (a Google user's real name, or any text
+      // the player set). Without a username it's blank: parties use the name typed on the join screen,
+      // duels show "Player".
+      { ticket: createTicket({ id: user.id, name: user.username ?? "" }, secret) },
       // A personal pass: never cache it anywhere.
       { headers: { "Cache-Control": "no-store" } },
     );

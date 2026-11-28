@@ -24,5 +24,16 @@ export function usernameErrorMessage(code: string | undefined, fallback: string)
   }
 }
 
+// The ONLY name other players may see (leaderboard, parties, duels). Built from the unique, validated
+// username — never from the account's `name`: for Google sign-ups that holds the person's real full name
+// until they pick a username, and any signed-in player can change `name` (and `displayUsername`) to
+// anything through Better Auth's update-user endpoint. The typed capitals (displayUsername) are only used
+// when they spell the same unique username. No username → no public name (null).
+export function publicUsername(user: { username?: string | null; displayUsername?: string | null }): string | null {
+  const { username, displayUsername } = user;
+  if (!username) return null;
+  return displayUsername && displayUsername.toLowerCase() === username ? displayUsername : username;
+}
+
 // Where players without a username pick one; afterwards they go on to `next` (see safeNextPath).
 export const CHOOSE_USERNAME_URL = "/choose-username";

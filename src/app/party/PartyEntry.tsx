@@ -8,6 +8,7 @@ import { GLASS_ACTIVE, GLASS_CARD, GLASS_FIELD, GLASS_INPUT, GLASS_PRIMARY_BUTTO
 import { useSession } from "@/lib/auth-client";
 import { toPartyCode } from "@/lib/party/inviteCode";
 import { PARTY_CODE_LENGTH, type ClientMessage } from "@/lib/party/protocol";
+import { publicUsername } from "@/lib/username";
 import type { PartyStatus } from "./usePartySocket";
 
 const NAME_KEY = "woe-party-name"; // remembered on this device for next time
@@ -57,9 +58,10 @@ export function PartyEntry({ startWith, inviteCode, send, status, everConnected,
   const submitting = useRef(false); // blocks a double click before the button has re-rendered as disabled
   const id = useId();
 
-  // Signed-in players play under their account name (the server uses it); guests type one.
-  // An account without a name (rare) types one like a guest, so nobody joins nameless.
-  const accountName = session?.user.name?.trim() ?? "";
+  // Signed-in players play under their public username (the server uses it); guests type one.
+  // An account without a username types a name like a guest — never the account's `name`, which for a
+  // Google sign-up is the person's real full name.
+  const accountName = (session && publicUsername(session.user)) ?? "";
   const asGuest = !session || !accountName;
   const name = typedName ?? savedName;
   const playerName = asGuest ? name.trim() : accountName;

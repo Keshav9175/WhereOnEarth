@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { publicUsername } from "@/lib/username";
 import { auth } from "@/server/auth";
 
 export type CurrentUser = {
@@ -6,7 +7,8 @@ export type CurrentUser = {
   name: string;
   email: string;
   createdAt: Date;
-  // The unique username (D-027); null for accounts made before usernames existed.
+  // The unique username (D-027) — the only name other players may see (publicUsername). Null for accounts
+  // without one yet (older accounts, Google sign-ups that skipped the step). `name` is for the player's own eyes.
   username: string | null;
 };
 
@@ -18,7 +20,7 @@ async function userFromHeaders(requestHeaders: Headers): Promise<CurrentUser | n
   }
 
   const { id, name, email, createdAt } = session.user;
-  return { id, name, email, createdAt, username: session.user.displayUsername ?? session.user.username ?? null };
+  return { id, name, email, createdAt, username: publicUsername(session.user) };
 }
 
 // For API route handlers: the signed-in user for this request, or null for guests.

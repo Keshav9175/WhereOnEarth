@@ -1,3 +1,4 @@
+import { publicUsername } from "@/lib/username";
 import { connectToDatabase } from "@/server/db";
 import { GameModel } from "@/server/models/Game";
 
@@ -13,11 +14,12 @@ type LeaderboardRow = {
   bestScore: number;
   gamesCompleted: number;
   achievedAt: Date;
-  playerName: string | null;
+  user: { username?: string | null; displayUsername?: string | null } | null;
 };
 
 // Top players by their single best completed game. Guest games are not ranked.
-// Only the display name is shown — never e-mail addresses.
+// Only the public username is shown (publicUsername) — never `name` (a Google user's real name, or any
+// text the player set) and never e-mail addresses.
 export async function getLeaderboard(limit: number): Promise<LeaderboardEntry[]> {
   await connectToDatabase();
 
@@ -44,7 +46,7 @@ export async function getLeaderboard(limit: number): Promise<LeaderboardEntry[]>
         let: { userObjectId: { $convert: { input: "$_id", to: "objectId", onError: null } } },
         pipeline: [
           { $match: { $expr: { $eq: ["$_id", "$$userObjectId"] } } },
-          { $project: { _id: 0, name: 1 } },
+          { $project: { _id: 0, username: 1, displayUsername: 1 } },
         ],
         as: "user",
       },
@@ -55,14 +57,14 @@ export async function getLeaderboard(limit: number): Promise<LeaderboardEntry[]>
         bestScore: 1,
         gamesCompleted: 1,
         achievedAt: 1,
-        playerName: { $first: "$user.name" },
+        user: { $first: "$user" },
       },
     },
   ]);
 
   return rows.map((row, index) => ({
     rank: index + 1,
-    playerName: row.playerName ?? "Unknown player",
+    playerName: (row.user && publicUsername(row.user)) ?? "Unknown player",
     bestScore: row.bestScore,
     gamesCompleted: row.gamesCompleted,
     achievedAt: new Date(row.achievedAt).toISOString(),
