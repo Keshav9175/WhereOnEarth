@@ -15,15 +15,17 @@ const shouldPlayNow = () => document.documentElement.getAttribute(INTRO_ATTRIBUT
 // real value after hydration without a hydration error (that's what useSyncExternalStore is for).
 const shouldPlayOnServer = () => false;
 
+// Remembered for THIS TAB only (sessionStorage): reloads and moving around in the tab don't replay it; a new tab
+// (or the browser opened again) does — once per visit (owner, 2026-11-29; see src/lib/intro.ts).
 function rememberSeen() {
   try {
-    localStorage.setItem(INTRO_SEEN_KEY, "1");
+    sessionStorage.setItem(INTRO_SEEN_KEY, "1");
   } catch {
     // Storage blocked: the intro may show again next time. Harmless.
   }
 }
 
-// Full-screen intro shown on a player's first visit to the home page (D-025). The black screen
+// Full-screen intro shown once per tab session on the home page (D-025). The black screen
 // itself is visible from the first paint (CSS + the inline script in the root layout); this
 // component adds the video, the Skip button, and the fade out to the home page.
 export function IntroVideo() {

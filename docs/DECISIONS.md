@@ -408,6 +408,9 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
 - **Behaviour:** Skip button (focused, bottom-right) and Esc skip; it fades out (400 ms) into the home page — 5 s in total; it is
   never shown to players with "reduced motion" turned on; if the video fails or hasn't started after 6 s it closes.
   Per browser/device, not per account (a guest has no account on their first visit).
+- **Update (owner, 2026-11-29): once per tab session, not once ever.** "Seen" now lives in `sessionStorage` (same key):
+  opening the game in a new tab (or reopening the browser) plays the intro again; reloading or moving around in the
+  same tab doesn't. Still home page only (never before /play, a duel or an invite link) and never with reduced motion.
 - **Source files:** the video was made with a scratch HTML/canvas animation rendered by headless Chrome + ffmpeg
   (not part of the app).
 

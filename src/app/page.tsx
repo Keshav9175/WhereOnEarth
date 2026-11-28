@@ -6,7 +6,7 @@ import worldMap from "../../public/Vibrant Cartoon World Map Ocean Background.pn
 
 // The home screen ( / ): the game-mode cards on the left and the cartoon world map on the right.
 // The top bar and the ocean background come from the root layout. Only Singleplayer is playable today.
-// IntroVideo sits outside <main> so it covers the whole window, top bar included (first visit only).
+// IntroVideo sits outside <main> so it covers the whole window, top bar included (once per tab session).
 export default function HomePage() {
   return (
     <>

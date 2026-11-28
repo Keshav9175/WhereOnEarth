@@ -7,7 +7,8 @@
 export const INTRO_VIDEO_LANDSCAPE = "/intro.mp4"; // 1920x1080
 export const INTRO_VIDEO_PORTRAIT = "/intro-portrait.mp4"; // 1080x1920
 
-// Saved in the browser once the intro has played, so it only shows on a player's first visit.
+// Saved for the current TAB once the intro has played (sessionStorage), so it shows once per visit: opening the game
+// in a new tab plays it again, but reloading or moving around in the same tab doesn't (owner, 2026-11-29).
 export const INTRO_SEEN_KEY = "whereonearth:intro-seen";
 
 // Set on <html> as data-intro="play" when the intro should show. CSS (the `intro:` variant in
@@ -15,11 +16,11 @@ export const INTRO_SEEN_KEY = "whereonearth:intro-seen";
 export const INTRO_ATTRIBUTE = "data-intro";
 
 // Runs in <head> before anything is painted (see Next.js docs: "Preventing flash before hydration").
-// Only on the home page, only the first time, and never for players who asked their system for
-// reduced motion. try/catch: localStorage can be blocked (private mode, strict privacy settings).
+// Only on the home page, once per tab (see INTRO_SEEN_KEY), and never for players who asked their system for
+// reduced motion. try/catch: storage can be blocked (private mode, strict privacy settings).
 export const INTRO_INLINE_SCRIPT = `(function(){try{
 if(location.pathname!=="/")return;
-if(localStorage.getItem(${JSON.stringify(INTRO_SEEN_KEY)}))return;
+if(sessionStorage.getItem(${JSON.stringify(INTRO_SEEN_KEY)}))return;
 if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
 document.documentElement.setAttribute(${JSON.stringify(INTRO_ATTRIBUTE)},"play");
 }catch(e){}})()`;
