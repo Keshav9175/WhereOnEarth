@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadGoogleLibrary } from "@/lib/google/mapsLoader";
+import { useMapStyle } from "@/lib/map/mapStyle";
 import {
   ANSWER_PIN_SVG,
   GUESS_PIN_SVG,
@@ -11,7 +12,9 @@ import {
   PIN_TIP_Y,
   playerPinSvg,
 } from "@/lib/map/pinSvg";
+import { FORCED_LANDSCAPE_QUERY } from "@/lib/forcedLandscape";
 import {
+  centerKeepingPointAtPixel,
   panCenterForRotatedDrag,
   rotatedMapPixelToCoordinates,
   screenToRotatedMapPixel,
@@ -33,13 +36,17 @@ export type GameMapView =
   | { mode: "guess"; guess: Coordinates | null; onGuessChange: (guess: Coordinates) => void }
   | { mode: "result"; guess: Coordinates; answer: Coordinates }
   | { mode: "summary"; rounds: SummaryRound[]; focusedRound: number | null }
-  | { mode: "party"; rounds: PartyMapRound[] };
+  // `fitPadding`: extra room (px) on a side covered by a panel, so no pin hides behind it.
+  | { mode: "party"; rounds: PartyMapRound[]; fitPadding?: { top: number; right: number; bottom: number; left: number } };
 
 // Advanced markers need a "Map ID". DEMO_MAP_ID is Google's ready-made one for development; create a
 // free Map ID in Google Cloud and set NEXT_PUBLIC_GOOGLE_MAP_ID before launch (Phase 10).
 const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID ?? "DEMO_MAP_ID";
 const WORLD_VIEW = { center: { lat: 20, lng: 0 }, zoom: 1 };
+// The guess → answer line: a thin dark line with a white edge, so it stays visible on the plain map
+// AND on dark satellite photos.
 const LINE_COLOR = "#1e293b";
+const LINE_EDGE_COLOR = "#ffffff";
 
 type Libraries = {
   Polyline: typeof google.maps.Polyline;
@@ -49,13 +56,27 @@ type Libraries = {
 };
 type Overlay = { remove(): void };
 
-function pinElement(svg: string, opacity = 1) {
+function pinElement(svg: string, opacity = 1, drop = false) {
   const element = document.createElement("div");
   element.innerHTML = svg;
   element.style.opacity = String(opacity);
   // Google anchors a marker at the bottom of its picture; ours has the ground shadow below the tip,
   // so shift it down by that much and the TIP lands exactly on the point.
   element.style.transform = `translateY(${PIN_HEIGHT - PIN_TIP_Y}px)`;
+  // A short "drop onto the map" when a pin is placed. The picture inside moves, not the element, so the
+  // offset above isn't disturbed. Skipped for players who asked their system for less motion.
+  const picture = element.firstElementChild;
+  if (drop && picture && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    picture.animate(
+      [
+        { transform: "translateY(-14px)", opacity: 0 },
+        { transform: "translateY(0)", opacity: 1, offset: 0.7 },
+        { transform: "translateY(-2px)" },
+        { transform: "translateY(0)" },
+      ],
+      { duration: 320, easing: "ease-out" },
+    );
+  }
   return element;
 }
 
@@ -72,6 +93,23 @@ function fitPoints(map: google.maps.Map, libs: Libraries, points: Coordinates[],
 
 // The official Google map (Maps JavaScript API) used for guessing, round results and the final summary.
 //
+// Google calls the global function `gm_authFailure` ONCE per page when it refuses our key (wrong website address,
+// API not enabled…). Every map on the page is then broken, including maps created later (a second duel, "Play
+// again"), so the refusal is remembered here for the rest of the visit.
+const KEY_REFUSED_MESSAGE = "The map could not load: Google refused the map key for this website address.";
+let keyRefused = false;
+const keyRefusedListeners = new Set<() => void>();
+function watchKeyRefusal(listener: () => void) {
+  (window as Window & { gm_authFailure?: () => void }).gm_authFailure = () => {
+    keyRefused = true;
+    keyRefusedListeners.forEach((notify) => notify());
+  };
+  keyRefusedListeners.add(listener);
+  return () => {
+    keyRefusedListeners.delete(listener);
+  };
+}
+
 // Billing: Google counts a map load each time a map is CREATED ("Dynamic Maps": 10,000 free per month;
 // it also counts toward our "Map loads per day" cap, shared with Street View). So this component creates
 // ONE map when it mounts and only changes its pins, lines and camera afterwards. PlayGame keeps it
@@ -85,21 +123,35 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
   const previousModeRef = useRef<GameMapView["mode"]>("hidden");
   // Google's click listener is added once, so it reads the LATEST view through this ref.
   const viewRef = useRef(view);
+  // Map / Terrain / Satellite, chosen with the layers button (shared setting, see mapStyle.ts).
+  const mapStyle = useMapStyle();
+  const mapStyleRef = useRef(mapStyle);
   const [ready, setReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // A broken map (see watchKeyRefusal) shows our message and is never drawn on, instead of crashing the page.
+  const [error, setError] = useState<string | null>(() => (keyRefused ? KEY_REFUSED_MESSAGE : null));
 
   useEffect(() => {
     viewRef.current = view;
+    mapStyleRef.current = mapStyle;
   });
+
+  // Switching the style only changes the picture of the SAME map (no new map load, see "billing" above).
+  useEffect(() => {
+    if (ready && !error) mapRef.current?.setMapTypeId(mapStyle);
+  }, [ready, mapStyle, error]);
 
   // Create the map once.
   useEffect(() => {
     let cancelled = false;
     let resizeObserver: ResizeObserver | null = null;
+    const stopWatchingKey = watchKeyRefusal(() => {
+      if (!cancelled) setError(KEY_REFUSED_MESSAGE);
+    });
 
     async function create() {
       try {
-        const [{ Map, Polyline }, { AdvancedMarkerElement }, { LatLngBounds, event }] = await Promise.all([
+        // Renamed so it doesn't hide JavaScript's own Map (used for the fingers below).
+        const [{ Map: GoogleMap, Polyline }, { AdvancedMarkerElement }, { LatLngBounds, event }] = await Promise.all([
           loadGoogleLibrary("maps"),
           loadGoogleLibrary("marker"),
           loadGoogleLibrary("core"),
@@ -108,13 +160,13 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
         if (cancelled || !containerRef.current || mapRef.current) return;
         const container = containerRef.current;
 
-        const forcedLandscape = window.matchMedia(
-          "(max-width: 600px) and (max-aspect-ratio: 9/16) and (pointer: coarse) and (orientation: portrait)",
-        );
-        const map = new Map(container, {
+        const forcedLandscape = window.matchMedia(FORCED_LANDSCAPE_QUERY);
+        const map = new GoogleMap(container, {
           ...WORLD_VIEW,
           minZoom: 1,
           mapId: MAP_ID,
+          // Start in the player's saved style, so the map doesn't flash the plain style first.
+          mapTypeId: mapStyleRef.current,
           disableDefaultUI: true,
           zoomControl: true,
           clickableIcons: false, // clicking a shop or landmark mustn't open Google's info box
@@ -136,20 +188,45 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
         mapRef.current = map;
         libsRef.current = { Polyline, AdvancedMarkerElement, LatLngBounds, event };
 
-        type ActivePointer = { id: number; lastX: number; lastY: number; moved: boolean };
-        let activePointer: ActivePointer | null = null;
+        // Fingers currently on the map (screen position by pointer id). One finger drags or taps,
+        // two fingers pinch-zoom. A gesture that ever moved (or pinched) never places a pin.
+        const fingers = new Map<number, { x: number; y: number }>();
         let downX = 0;
         let downY = 0;
+        let moved = false;
+        let pinch: { anchor: Coordinates; startZoom: number; startDistance: number } | null = null;
         const onOrientationChange = () => {
           map.setOptions({ gestureHandling: forcedLandscape.matches ? "none" : "greedy" });
           container.style.touchAction = forcedLandscape.matches ? "none" : "";
-          activePointer = null;
+          fingers.clear();
+          pinch = null;
         };
         const isMapControl = (target: EventTarget | null) =>
           target instanceof Element && Boolean(target.closest("button, [role='button'], .gm-control-active"));
         const localPixel = (clientX: number, clientY: number) => {
           const rect = container.getBoundingClientRect();
           return screenToRotatedMapPixel(clientX, clientY, rect);
+        };
+        const mapSize = () => ({ width: container.clientWidth, height: container.clientHeight });
+        // The two fingers' distance (the same in any rotation) and their midpoint in map-local pixels.
+        const twoFingers = () => {
+          const [a, b] = [...fingers.values()];
+          return {
+            distance: Math.hypot(a.x - b.x, a.y - b.y),
+            middle: localPixel((a.x + b.x) / 2, (a.y + b.y) / 2),
+          };
+        };
+        const startPinch = () => {
+          const center = map.getCenter();
+          const zoom = map.getZoom();
+          if (!center || zoom === undefined) return;
+          const { distance, middle } = twoFingers();
+          if (distance <= 0) return;
+          pinch = {
+            anchor: rotatedMapPixelToCoordinates(middle, mapSize(), center.toJSON(), zoom),
+            startZoom: zoom,
+            startDistance: distance,
+          };
         };
         const stopMapEvent = (pointerEvent: PointerEvent) => {
           pointerEvent.preventDefault();
@@ -159,14 +236,15 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
           if (!forcedLandscape.matches || isMapControl(pointerEvent.target)) return;
           if (pointerEvent.pointerType === "mouse" && pointerEvent.button !== 0) return;
           stopMapEvent(pointerEvent);
-          activePointer = {
-            id: pointerEvent.pointerId,
-            lastX: pointerEvent.clientX,
-            lastY: pointerEvent.clientY,
-            moved: false,
-          };
-          downX = pointerEvent.clientX;
-          downY = pointerEvent.clientY;
+          fingers.set(pointerEvent.pointerId, { x: pointerEvent.clientX, y: pointerEvent.clientY });
+          if (fingers.size === 1) {
+            downX = pointerEvent.clientX;
+            downY = pointerEvent.clientY;
+            moved = false;
+          } else {
+            moved = true;
+            startPinch();
+          }
           try {
             container.setPointerCapture(pointerEvent.pointerId);
           } catch {
@@ -174,44 +252,46 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
           }
         };
         const onPointerMove = (pointerEvent: PointerEvent) => {
-          if (!forcedLandscape.matches || activePointer?.id !== pointerEvent.pointerId) return;
+          const last = fingers.get(pointerEvent.pointerId);
+          if (!forcedLandscape.matches || !last) return;
           stopMapEvent(pointerEvent);
-          const screenDelta = {
-            x: pointerEvent.clientX - activePointer.lastX,
-            y: pointerEvent.clientY - activePointer.lastY,
-          };
-          if (Math.hypot(pointerEvent.clientX - downX, pointerEvent.clientY - downY) > 6) {
-            activePointer.moved = true;
-          }
-          activePointer.lastX = pointerEvent.clientX;
-          activePointer.lastY = pointerEvent.clientY;
-          if (!activePointer.moved) return;
-
+          const now = { x: pointerEvent.clientX, y: pointerEvent.clientY };
+          fingers.set(pointerEvent.pointerId, now);
           const center = map.getCenter();
           const zoom = map.getZoom();
           if (!center || zoom === undefined) return;
-          map.setCenter(panCenterForRotatedDrag(center.toJSON(), zoom, screenDelta));
+
+          if (pinch && fingers.size >= 2) {
+            const { distance, middle } = twoFingers();
+            // Fingers twice as far apart = one zoom level closer (never further out than minZoom: 1).
+            const nextZoom = Math.max(1, Math.min(22, pinch.startZoom + Math.log2(distance / pinch.startDistance)));
+            map.moveCamera({
+              zoom: nextZoom,
+              center: centerKeepingPointAtPixel(pinch.anchor, nextZoom, middle, mapSize()),
+            });
+            return;
+          }
+
+          if (Math.hypot(now.x - downX, now.y - downY) > 6) moved = true;
+          if (!moved) return;
+          map.setCenter(panCenterForRotatedDrag(center.toJSON(), zoom, { x: now.x - last.x, y: now.y - last.y }));
         };
         const finishPointer = (pointerEvent: PointerEvent) => {
-          if (!forcedLandscape.matches || activePointer?.id !== pointerEvent.pointerId) return;
+          if (!forcedLandscape.matches || !fingers.has(pointerEvent.pointerId)) return;
           stopMapEvent(pointerEvent);
-          const finished = activePointer;
-          activePointer = null;
+          fingers.delete(pointerEvent.pointerId);
           if (container.hasPointerCapture(pointerEvent.pointerId)) {
             container.releasePointerCapture(pointerEvent.pointerId);
           }
-          if (finished.moved || viewRef.current.mode !== "guess") return;
+          // Lifting one finger of a pinch: the other keeps dragging from where it is.
+          if (fingers.size < 2) pinch = null;
+          if (fingers.size > 0 || moved || viewRef.current.mode !== "guess") return;
 
           const center = map.getCenter();
           const zoom = map.getZoom();
           if (!center || zoom === undefined) return;
           const currentPixel = localPixel(pointerEvent.clientX, pointerEvent.clientY);
-          const point = rotatedMapPixelToCoordinates(
-            currentPixel,
-            { width: container.clientWidth, height: container.clientHeight },
-            center.toJSON(),
-            zoom,
-          );
+          const point = rotatedMapPixelToCoordinates(currentPixel, mapSize(), center.toJSON(), zoom);
           viewRef.current.onGuessChange(point);
         };
 
@@ -248,6 +328,7 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
     void create();
     return () => {
       cancelled = true;
+      stopWatchingKey();
       resizeObserver?.disconnect();
       pointerAdapterCleanupRef.current?.();
       pointerAdapterCleanupRef.current = null;
@@ -261,7 +342,7 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
   useEffect(() => {
     const map = mapRef.current;
     const libs = libsRef.current;
-    if (!ready || !map || !libs) return;
+    if (!ready || !map || !libs || error) return;
 
     const shown = JSON.parse(overlayKey) as Exclude<GameMapView, { mode: "guess" }> | { mode: "guess"; guess: Coordinates | null };
     const previousMode = previousModeRef.current;
@@ -270,26 +351,27 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
     overlaysRef.current.forEach((overlay) => overlay.remove());
     overlaysRef.current = [];
 
-    const addPin = (position: Coordinates, svg: string, title: string, zIndex: number, opacity = 1) => {
-      const marker = new libs.AdvancedMarkerElement({ map, position, content: pinElement(svg, opacity), title, zIndex });
+    // A panel covers the right side (party final standings): move the +/− buttons to the left so they stay usable.
+    const panelOnRight = shown.mode === "party" && (shown.fitPadding?.right ?? 0) > 100;
+    map.setOptions({
+      zoomControlOptions: {
+        position: panelOnRight ? google.maps.ControlPosition.LEFT_BOTTOM : google.maps.ControlPosition.RIGHT_BOTTOM,
+      },
+    });
+
+    const addPin = (position: Coordinates, svg: string, title: string, zIndex: number, opacity = 1, drop = false) => {
+      const marker = new libs.AdvancedMarkerElement({ map, position, content: pinElement(svg, opacity, drop), title, zIndex });
       overlaysRef.current.push({ remove: () => (marker.map = null) });
     };
-    // A dashed line: an invisible line decorated with short repeated dashes.
+    // A thin solid line from the guess to the answer: a wider white line underneath gives it an edge.
     const addLine = (from: Coordinates, to: Coordinates, opacity = 1) => {
-      const line = new libs.Polyline({
-        map,
-        path: [from, to],
-        strokeOpacity: 0,
-        clickable: false,
-        icons: [
-          {
-            icon: { path: "M 0,-1 0,1", strokeOpacity: 0.8 * opacity, strokeColor: LINE_COLOR, scale: 3 },
-            offset: "0",
-            repeat: "14px",
-          },
-        ],
-      });
-      overlaysRef.current.push({ remove: () => line.setMap(null) });
+      for (const stroke of [
+        { strokeColor: LINE_EDGE_COLOR, strokeWeight: 4, strokeOpacity: 0.8 * opacity, zIndex: 0 },
+        { strokeColor: LINE_COLOR, strokeWeight: 2, strokeOpacity: 0.9 * opacity, zIndex: 1 },
+      ]) {
+        const line = new libs.Polyline({ map, path: [from, to], clickable: false, ...stroke });
+        overlaysRef.current.push({ remove: () => line.setMap(null) });
+      }
     };
 
     map.setOptions({ draggableCursor: shown.mode === "guess" ? "crosshair" : null });
@@ -297,13 +379,15 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
     if (shown.mode === "guess") {
       // A new round starts from the whole world again.
       if (previousMode !== "guess") map.moveCamera(WORLD_VIEW);
-      if (shown.guess) addPin(shown.guess, GUESS_PIN_SVG, "Your guess", 1);
+      // Every click places a fresh pin, so it drops in each time.
+      if (shown.guess) addPin(shown.guess, GUESS_PIN_SVG, "Your guess", 1, 1, true);
     }
 
     if (shown.mode === "result") {
       addLine(shown.guess, shown.answer);
       addPin(shown.guess, GUESS_PIN_SVG, "Your guess", 1);
-      addPin(shown.answer, ANSWER_PIN_SVG, "The real location", 2);
+      // The flag drops onto the real location as the result appears.
+      addPin(shown.answer, ANSWER_PIN_SVG, "The real location", 2, 1, true);
       // Extra room at the top (top bar) and bottom (result card) so no pin hides behind them.
       fitPoints(map, libs, [shown.guess, shown.answer], { top: 110, bottom: 340, left: 60, right: 60 }, 8);
     }
@@ -342,11 +426,11 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
         map,
         libs,
         shown.rounds.flatMap((round) => [round.answer, ...round.guesses]),
-        { top: 90, bottom: 50, left: 50, right: 50 },
+        shown.fitPadding ?? { top: 90, bottom: 50, left: 50, right: 50 },
         shown.rounds.length > 1 ? 5 : 8,
       );
     }
-  }, [ready, overlayKey]);
+  }, [ready, overlayKey, error]);
 
   return (
     <div className={`relative h-full w-full ${className}`}>

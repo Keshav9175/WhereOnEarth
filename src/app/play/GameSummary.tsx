@@ -5,7 +5,7 @@ import { House, RotateCcw } from "lucide-react";
 import { rateGame } from "@/lib/game/rating";
 import { MAX_SCORE } from "@/lib/game/scoring";
 import type { PublicGame } from "@/server/services/publicGame";
-import { PRIMARY_BUTTON } from "./gameStyles";
+import { PRIMARY_BUTTON, QUIET_BUTTON } from "./gameStyles";
 
 type GameSummaryProps = {
   game: PublicGame;
@@ -18,10 +18,6 @@ type GameSummaryProps = {
 
 const km = (value: number | null) =>
   `${Math.round(value ?? 0).toLocaleString()} km`;
-
-// A plain outline button: white focus ring so nothing on this panel uses the yellow accent.
-const QUIET_BUTTON =
-  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold text-white ring-1 ring-white/25 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
 // End of the game: the results panel (left on wide screens, bottom on phones). PlayGame places the
 // shared Google map next to it. Clicking a round flies the map to it; clicking it again shows all rounds.

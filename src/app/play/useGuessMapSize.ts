@@ -5,13 +5,17 @@ import { useEffect, useState } from "react";
 // How big the guess map is on wide screens (phones always use the small map). Like WorldGuessr, the player
 // picks the size: the map opens to the chosen size while hovered, and "pinned" keeps it open all the time.
 // The choice is remembered in this browser (a personal preference, so localStorage is the right place).
+//
+// Sizes follow the WINDOW (vw/vh), like other geography games (D-030): by default the open map fills about
+// half the screen, so the whole world is readable at once and you rarely need to zoom out first. `max()`
+// keeps every open size at least as big as the small map, even on a narrow window.
 
 // Smallest → biggest. Full class strings, so Tailwind can find them in the source.
 const OPEN_SIZES = [
-  { box: "sm:h-72 sm:w-[28rem]", width: "sm:w-[28rem]" },
-  { box: "sm:h-96 sm:w-[36rem]", width: "sm:w-[36rem]" },
-  { box: "sm:h-[32rem] sm:w-[48rem]", width: "sm:w-[48rem]" },
-  { box: "sm:h-[40rem] sm:w-[60rem]", width: "sm:w-[60rem]" },
+  { box: "sm:h-[max(40vh,16rem)] sm:w-[max(38vw,24rem)]", width: "sm:w-[max(38vw,24rem)]" },
+  { box: "sm:h-[max(58vh,18rem)] sm:w-[max(55vw,28rem)]", width: "sm:w-[max(55vw,28rem)]" },
+  { box: "sm:h-[max(68vh,20rem)] sm:w-[max(70vw,32rem)]", width: "sm:w-[max(70vw,32rem)]" },
+  { box: "sm:h-[max(80vh,22rem)] sm:w-[max(88vw,36rem)]", width: "sm:w-[max(88vw,36rem)]" },
 ] as const;
 const CLOSED = { box: "sm:h-52 sm:w-80", width: "sm:w-80" };
 // Never bigger than the window: leave room for Google's Street View controls (right) and our top bar.

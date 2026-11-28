@@ -145,13 +145,21 @@ export class PartyRoom {
 
   // ---------- The game ----------
 
+  // Throws unless this player may start a game now: the host, from the lobby OR from the final standings
+  // ("Play again": same players, same settings — no detour through the lobby). Never in the middle of a game.
+  // The server calls it before picking places, so a refused start costs no database query.
+  checkCanStart(playerId: string) {
+    this.requireHost(playerId);
+    if (this.phase === "round" || this.phase === "results") throw new PartyError("The game has already started.");
+  }
+
   // `locations` are picked by the server (same location engine as single player).
   start(playerId: string, locations: PartyLocation[], now: number) {
-    this.requireHost(playerId);
-    if (this.phase !== "lobby") throw new PartyError("The game has already started.");
+    this.checkCanStart(playerId);
     if (locations.length < this.settings.rounds) throw new PartyError("Not enough locations on this map.");
     this.locations = locations.slice(0, this.settings.rounds);
     this.rounds = [];
+    this.resultsUntil = null;
     for (const player of this.players.values()) player.score = 0;
     this.beginRound(now);
   }

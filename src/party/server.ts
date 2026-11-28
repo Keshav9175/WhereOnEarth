@@ -1,11 +1,13 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
+import type { Types } from "mongoose";
 import { WebSocketServer, type WebSocket } from "ws";
 import { clientMessageSchema, type ClientMessage, type ServerMessage } from "@/lib/party/protocol";
 import { PartyError, PartyRoom } from "@/lib/party/room";
 import { readTicket } from "@/lib/party/ticket";
 import { pickGameLocations } from "@/server/services/gameService";
 import { resolveMap } from "@/server/services/mapService";
+import { handleDuelUpgrade } from "./duelServer";
 
 // The party server: a small Node program, separate from the Next.js website, that keeps a LIVE connection
 // (WebSocket) to every party player, so lobbies and rounds update instantly for everyone.
@@ -42,7 +44,11 @@ type Party = {
   leaveTimers: Map<string, NodeJS.Timeout>;
   closeTimer: NodeJS.Timeout | null;
   busy: boolean; // picking locations (async) — ignore a double "start"
+  // The places this party already played, so "Play again" brings new ones (newest PLAYED_MEMORY kept).
+  playedLocationIds: Types.ObjectId[];
 };
+
+const PLAYED_MEMORY = 100; // = 10 games of 10 rounds; a small map simply allows repeats (pickGameLocations)
 
 const parties = new Map<string, Party>();
 const connections = new Map<WebSocket, Connection>();
@@ -158,11 +164,14 @@ async function handle(connection: Connection, message: ClientMessage) {
         leaveTimers: new Map(),
         closeTimer: null,
         busy: false,
+        playedLocationIds: [],
       };
       const id = randomUUID();
       const token = randomBytes(24).toString("base64url");
       // Signed-in players appear under their account name; guests under the name they typed.
-      joining.room.addPlayer({ id, token, name: user?.name ?? message.name, userId: user?.id ?? null, now: Date.now() });
+      // (An account with a blank name falls back to the typed one, so nobody appears nameless.)
+      const name = user?.name.trim().slice(0, 20) || message.name;
+      joining.room.addPlayer({ id, token, name, userId: user?.id ?? null, now: Date.now() });
       if (!target) parties.set(joining.room.code, joining);
       seat(connection, joining, id, token);
       maybeScheduleClose(joining.room.code);
@@ -189,6 +198,10 @@ async function handle(connection: Connection, message: ClientMessage) {
       return broadcast(target);
     }
   }
+
+  // Leaving when you're no longer in a party (it just ended, or you were removed a moment ago) is fine:
+  // there's nothing to do, and the player shouldn't see an error for it.
+  if (message.type === "leave" && (!party || !me)) return;
 
   // Everything below needs you to be in a party.
   if (!party || !me) throw new PartyError("You're not in a party.");
@@ -230,15 +243,19 @@ async function handle(connection: Connection, message: ClientMessage) {
       endRoundIfEveryoneGuessed(party);
       return broadcast(party);
     }
+    // From the lobby, or "Play again" from the final standings (same players, same settings).
     case "start": {
       if (party.busy) return;
-      if (me !== party.room.hostId) throw new PartyError("Only the host can do that.");
+      party.room.checkCanStart(me); // host only, not mid-game — before spending a database query
       party.busy = true;
       try {
         const map = await resolveMap(party.room.settings.mapId);
         if (!map) throw new PartyError("That map doesn't exist any more.");
-        const locations = await pickGameLocations(map, [], party.room.settings.rounds);
+        const locations = await pickGameLocations(map, party.playedLocationIds, party.room.settings.rounds);
         party.room.start(me, locations, Date.now());
+        party.playedLocationIds = [...party.playedLocationIds, ...locations.map((location) => location._id)].slice(
+          -PLAYED_MEMORY,
+        );
       } finally {
         party.busy = false;
       }
@@ -281,9 +298,21 @@ const httpServer = createServer((request, response) => {
 });
 
 const server = new WebSocketServer({
-  server: httpServer,
+  noServer: true, // connections are handed over by the "upgrade" router below
   maxPayload: 4 * 1024, // our messages are tiny; refuse anything bigger
-  verifyClient: ({ req }: { req: IncomingMessage }) => originAllowed(req),
+});
+
+// One port, two kinds of live connection (D-034): the path /duel goes to duels (src/party/duelServer.ts),
+// every other path (the browser connects to "/") to parties, as before. Only our own website may connect.
+httpServer.on("upgrade", (request, socket, head) => {
+  if (!originAllowed(request)) {
+    socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+    socket.destroy();
+    return;
+  }
+  const path = new URL(request.url ?? "/", "http://localhost").pathname;
+  if (path === "/duel") return handleDuelUpgrade(request, socket, head);
+  server.handleUpgrade(request, socket, head, (ws) => server.emit("connection", ws, request));
 });
 
 server.on("connection", (socket) => {

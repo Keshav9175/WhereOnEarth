@@ -138,6 +138,22 @@ since `759bc48`. The owner pushes later.
   Chrome: top bar without sign-out, /maps Famous card, /profile Sign out button, a Famous places game starts.
   **Owner to test:** sign in → lands on home; a brand-new account → first game.
   Next: map choice on Create Party (static, Phase 9).
+- ✅ Guess map like OpenGuessr — ideas only (2026-11-28, Claude-built, D-030): hover map opens to ~55 % of the screen;
+  layers button (Map / Terrain / Satellite, `src/lib/map/mapStyle.ts` + `src/app/play/MapStyleSwitcher.tsx`); classic
+  guess pin + planted answer flag + thin solid line (`src/lib/map/pinSvg.ts`, `GoogleGameMap.tsx`); "Singleplayer ·
+  World" strip under the map (`GuessMapInfoBar.tsx`); grey Guess button that lights up once a pin is placed.
+  Verified: tsc, lint, 136 tests, build; Chrome: hover size 837×426 at 1536×735, layers menu (choose, saved, Esc,
+  focus), shrink on leave, no console errors; pin artwork checked on sea/land/satellite colours.
+  **Pending:** live Google map test — needs `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` in `.env.local` (this checkout has none).
+- ✅ Online duels, 1 vs 1 + 2 vs 2 (2026-11-28/29, Claude-built, D-034): the home page's Ranked / Unranked "1 vs 1" /
+  "2 vs 2" buttons start the search directly (no second options box); every duel needs an account (server-enforced);
+  private duels by 6-digit code from "Invite a friend" on the searching screen; 5,000 health, damage = points gap ×
+  multiplier, 2 vs 2 best guess counts, Elo for ranked. Server: `src/party/duelServer.ts` on the party server at path
+  `/duel`; rules `src/lib/duel/` (30 tests); ratings `DuelRating` model.
+  Verified: tsc, lint, 184 unit tests, build, scripted WebSocket run (28 checks), Chrome: home → Unranked → 1 vs 1 →
+  match → round → result card → final; 2 vs 2 with bots; forfeit → home; signed out → "Sign in to duel" card.
+  **Owner to do:** restart `npm run party` (port 3001) so it includes duels — then test at http://localhost:3000/duel
+  with a second browser/Incognito window as the opponent.
 
 ## Known issues (2026-10-22)
 - Atlas IP list: the owner's network can change (new IP `106.213.87.107` was added on 2026-10-22). Symptom: sign-in shows "server problem" / HTTP 500. Fix: Atlas → Network Access → Add Current IP, then restart `npm run dev`.
@@ -240,3 +256,37 @@ explain databases/MongoDB, then the owner creates a free MongoDB Atlas account a
   Files: `src/lib/intro.ts`, `src/components/home/IntroVideo.tsx`, `<head>` script in `layout.tsx`, `intro:` variant in
   `globals.css`. Verified in Chrome: plays on first visit, not on the second, Skip click + Esc work, fade to home, no
   console/hydration warnings. tsc, lint, 103 tests, build clean.
+- ✅ Create/join party screens hardened (2026-11-28, Claude-built, owner request "UI should not break, all cases"):
+  - `usePartySocket.ts`: tracks the request waiting for an answer (create/join/rejoin/start) with timeouts; create/join are
+    never queued offline (no double parties after a reconnect); updates from a party you already left are ignored;
+    a broken/refused rejoin shows "join again" instead of hanging; leaving resets the address to `/party`.
+  - `PartyApp.tsx`: "Rejoining your party…" screen after a refresh (with a Leave button), and a "Connection lost —
+    reconnecting" pill over the lobby and the game.
+  - `PartyEntry.tsx`: no guest-form flash for signed-in players, saved name without a hydration mismatch, keyboard tabs,
+    pasting an invite link fills the code (`src/lib/party/inviteCode.ts` + 5 tests), button shows Connecting / Creating /
+    Joining and re-enables on errors at once, sign-in link comes back to the same screen, phone-width tabs on one line.
+  - `PartyLobby.tsx`: fits one laptop screen (2-column settings) with a sticky Leave/Start footer on small screens; host
+    settings update instantly and quick changes in a row no longer undo each other; two-click Remove; the host is warned
+    before Leave ends the party; Start shows "Picking the places…"; Locked/Full badges for everyone; "host lost
+    connection" for guests; copy fallback on plain http + "couldn't copy" message; Share sheet on phones.
+  - `src/party/server.ts`: `leave` when not in a party is a silent no-op; an account with a blank name uses the typed one.
+  - Verified in Chrome: 2 tabs (create, join by pasted link, rapid settings, two-click remove, lock + badge, locked join
+    error, host leave warning → guest sees "The host left"), refresh → rejoin, 360/390 px phone frames.
+    tsc, lint, 136 tests clean. **Restart `npm run party`** to load the two server changes.
+  - Full manual test re-run by Claude after restarting the party server (2026-11-28): real Copy invite link → Ctrl+V,
+    4 quick setting clicks, two-click remove + removed notice, lock badge + locked join error, page reload → same seat,
+    host leave warning, party server stopped mid-lobby (reconnect pill, Start disabled, "Can't reach" rejoin screen,
+    Leave while offline) and restarted ("That party has ended", queued leave = silent no-op). All passed.
+  - Glassmorphism restyle (D-031): `src/components/ui/glass.ts`, `src/app/party/PartyBackdrop.tsx`; entry, lobby,
+    rejoin screen, reconnect pill, `SegmentedControl` and `Select`. Party screens now sit in a `<main>` so they scroll
+    on rotated phones. Checked in Chrome at 1523×784, 390×720 and 844×390 (landscape phone canvas).
+- ✅ Play again + final standings redesign (2026-11-28, D-032): `PartyFinal.tsx` (new), `src/lib/party/standings.ts`
+  (+ tests), `settingsText.ts` (+ tests), `checkCanStart` in `room.ts` (+3 tests), `playedLocationIds` in
+  `src/party/server.ts`, `fitPadding` + zoom-button position in `GoogleGameMap.tsx`, phone rules in `globals.css`.
+  Verified in Chrome with 2 players and real Street View: 3-round game → final → Play again (same team/settings,
+  scores reset, new places, no Street View reload) → game 2 → Change settings (lobby, edits sync to the guest).
+  New panel checked at 1536×735, 390×720 and 844×390; host Leave asks twice. 146 tests, tsc, lint clean.
+  - Final panel redesigned as a scorecard (D-033) after the owner said it looked AI-made. Checked with sample data
+    (win, guest, tie, solo, 8 players with a long name and a disconnected player) at 1536×735 and 362 px; 178 tests.
+  Note: `.env.local` has `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` (used as the Maps key fallback) and no
+  `NEXT_PUBLIC_PARTY_URL` (defaults to ws://localhost:3001 — set it again when the party server is hosted).

@@ -44,13 +44,13 @@ type GameMode = {
   options?: [SubOption, SubOption];
 };
 
-const MATCH_SIZES: [SubOption, SubOption] = [
-  { label: "1 vs 1", icon: Swords },
-  { label: "2 vs 2", icon: Users },
+// Ranked and Unranked open the duel page (D-034) with the match size and type already chosen.
+const matchSizes = (ranked: boolean): [SubOption, SubOption] => [
+  { label: "1 vs 1", icon: Swords, href: `/duel?mode=1v1${ranked ? "&ranked=1" : ""}`, hint: ranked ? "Rated duel" : "Quick duel" },
+  { label: "2 vs 2", icon: Users, href: `/duel?mode=2v2${ranked ? "&ranked=1" : ""}`, hint: "Team duel" },
 ];
 
-// Singleplayer and Party are playable; Ranked and Unranked (matchmaking) come later in Phase 9.
-// Their sub-options are shown now so players can see what's coming — they do nothing yet.
+// Every mode is playable: Singleplayer, Ranked / Unranked duels (matchmaking), and Party.
 const MODES: GameMode[] = [
   {
     id: "singleplayer",
@@ -68,7 +68,7 @@ const MODES: GameMode[] = [
     icon: Trophy,
     iconColor: "text-amber-300",
     image: rankedArt,
-    options: MATCH_SIZES,
+    options: matchSizes(true),
   },
   {
     id: "unranked",
@@ -77,7 +77,7 @@ const MODES: GameMode[] = [
     icon: Zap,
     iconColor: "text-yellow-300",
     image: unrankedArt,
-    options: MATCH_SIZES,
+    options: matchSizes(false),
   },
   {
     id: "party",

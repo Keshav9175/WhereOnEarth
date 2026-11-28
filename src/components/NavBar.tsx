@@ -100,12 +100,12 @@ function NavPills({ pathname }: { pathname: string }) {
                   className={`${PILL} ${highlighted ? "text-white" : "text-white/85 hover:bg-white/10"} focus-visible:outline-2 focus-visible:outline-amber-300`}
                 >
                   <item.icon aria-hidden="true" className="size-5" />
-                  {item.label}
+                  <span className="nav-label">{item.label}</span>
                 </Link>
               ) : (
                 <span aria-disabled="true" title="Coming soon" className={`${PILL} text-white/45`}>
                   <item.icon aria-hidden="true" className="size-5" />
-                  {item.label}
+                  <span className="nav-label">{item.label}</span>
                 </span>
               )}
             </li>
@@ -121,8 +121,8 @@ function NavPills({ pathname }: { pathname: string }) {
 // `userArea` (who's signed in) is rendered on the server and passed in.
 export function NavBar({ userArea }: { userArea: ReactNode }) {
   const pathname = usePathname();
-  // The game and party screens are full-screen with their own top bars.
-  if (pathname.startsWith("/play") || pathname.startsWith("/party")) return null;
+  // The game, party and duel screens are full-screen with their own top bars.
+  if (pathname.startsWith("/play") || pathname.startsWith("/party") || pathname.startsWith("/duel")) return null;
 
   const logoOnly = LOGO_ONLY_PAGES.some((page) => pathname.startsWith(page));
 

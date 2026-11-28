@@ -461,3 +461,133 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
 - **Verified (2026-10-23):** in Chrome, NMPZ round: drag, ←/↑ keys and scroll left the view unchanged; no road
   arrows or zoom controls. 122 tests pass (new: settings shape, host-only rules, Zod rejects unknown modes).
 - **Status:** Accepted (2026-10-23).
+
+## D-030 — Guess map like other geography games: big hover map, map styles, classic pin + planted flag
+- **Context:** the owner asked for the guess map, its hover growth and the guess markers to feel like OpenGuessr's
+  (openguessr.com, played once on 2026-11-28 as a reference). **Ideas only** — WhereOnEarth keeps its own colours and
+  glass panels, not OpenGuessr's red look, same rule as D-029.
+- **Bigger hover map:** the four open sizes now follow the window (`vw`/`vh` with a `max()` floor) instead of fixed
+  rem sizes. The default opens to ~55 % × 58 % of the screen (measured 837 × 426 px at 1536 × 735), so the whole
+  world is readable at once. Closed size, bigger/smaller/pin toolbar and the 300 ms shrink delay are unchanged.
+- **Map styles:** a layers button in the map's top-right corner: Map / Terrain / Satellite = Google map type ids
+  `roadmap` / `terrain` / `hybrid` (hybrid = photos + place names, which helps a guess). Shared through a tiny store
+  (`src/lib/map/mapStyle.ts`, `useSyncExternalStore` + `localStorage` key `woe-map-style`), so the switcher and the
+  ONE Google map talk without props — party games get it with no change to `PartyGame.tsx`. `setMapTypeId` changes
+  the picture of the same map, so no extra map load is billed. Top-right because phones use the top-left for the
+  expand button.
+- **Markers:** guess = classic teardrop with a white hole (numbered/initial pins keep the bigger badge); real location =
+  a green flag planted on the spot, drawn on the same 34×50 grid with the pole's foot at the pin tip, so every map
+  anchors it like a pin. The pole has a thin white edge (visible on satellite). The guess → answer line is now thin and
+  solid (dark 2 px over a white 4 px edge) instead of dashed. A placed pin and the result flag "drop" in (320 ms,
+  skipped with reduced motion).
+- **Info strip + Guess button (single player):** "Singleplayer · <map>" strip BELOW the map (never over it, so Google's
+  logo and credits stay visible; hidden on phones), and the Guess button is grey glass until a pin is placed, then
+  the blue main button. Party mode was left as it was because another session was editing the party files.
+- **Not verified yet:** the live Google map (no `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` in this checkout's `.env.local`),
+  including whether Terrain draws with the vector `DEMO_MAP_ID` (Google's docs don't say).
+- **Status:** Accepted (2026-11-28). Tests: `src/lib/map/pinSvg.test.ts`, `src/lib/map/mapStyle.test.ts`.
+
+## D-031 — Party screens in frosted glass (glassmorphism)
+- **Context:** the owner asked for the create/join party UI to use glassmorphism "like OpenGuessr". **Ideas only**, same
+  rule as D-029/D-030: the general frosted-glass style, built from our own world-map art, blue buttons and amber accents.
+- **Decision:** one small style kit, `src/components/ui/glass.ts` — `GLASS_CARD` (main panel), `GLASS_SECTION` (groups
+  inside it), `GLASS_FIELD` (inputs/tracks, darker so white text stays readable), plus glass buttons and chips. The
+  lobby's `SegmentedControl` and `Select` (used only there) use it. `src/app/party/PartyBackdrop.tsx` puts the cartoon
+  world map (darkened) and two soft glows behind the party screens, because glass needs colour behind it to blur.
+- **Exception:** the open map dropdown is almost solid (97 %): a menu over other buttons must be readable, and a blur
+  inside another blurred panel doesn't work in browsers.
+- **Phones:** the entry/lobby/rejoin screens now sit in a `<main>`, which is what scrolls inside the rotated landscape
+  canvas on portrait phones (`.mobile-app-stage` in `globals.css`); before, a tall lobby would have been cut off there.
+- **Not changed:** the in-game screens (`PartyGame`, `PartyHud`, single player) keep their current panels.
+
+## D-032 — Play again from the final standings + redesigned final panel
+- **Context:** the owner wanted to replay with the same team after a party game, and still be able to edit the options.
+  Before, the only button was "Play again (back to lobby)", and the final panel looked unfinished.
+- **Play again:** `PartyRoom.checkCanStart` allows `start` from the lobby OR the final standings (never mid-game); the
+  server checks it before picking places. "Play again" keeps the players and settings and goes straight to round 1. The
+  game screen stays mounted, so Street View and the map are reused (no extra Google loads). "Edit settings" =
+  the existing `backToLobby`.
+- **No repeated places:** each party remembers the location ids it played (`playedLocationIds`, newest 100) and passes
+  them to `pickGameLocations` as `excludeIds`; small maps still fall back to repeats.
+- **Final panel (`PartyFinal.tsx`):** winner spotlight ("You win!" / "X wins!" / "It's a tie!" / solo "Game complete!"),
+  shared places for equal scores (1, 1, 3 — `src/lib/party/standings.ts`, tested), gold/silver/bronze badges, colour
+  avatars, score bars, "Next game" settings chips with Edit settings, one primary action, and a quiet Leave that asks
+  twice for a host (it ends the party). Wide screens and landscape phones: frosted card floating over a full-screen
+  map, which keeps pins clear via `fitPadding` and moves its zoom buttons to the left; portrait: sheet under the map.
+
+## D-033 — Final standings as a scorecard (replaces D-032's panel look)
+- **Context:** the owner said D-032's final panel looked AI-generated (glowing trophy tile, uppercase labels above headings,
+  frosted glass, glows, icon pills, gradient medals). Redesigned with the impeccable design skill.
+- **Decision:** the same "printed scorecard" language as the single-player results (`GameSummary.tsx`): solid navy
+  `#061a3d`, type, thin rules, one accent (sky). Plain headline with real facts ("Host wins — By 2,647 points over
+  3 rounds", "It's a tie — Ana and Ben tied on 500 points"); "Next game: World · 3 rounds · …" with a Change link (host);
+  Play again + Leave as the single-player buttons (`QUIET_BUTTON` moved to `gameStyles.ts` and shared); standings as
+  ruled rows with each player's own map pin (`PIN_BODY_PATH` from `pinSvg.ts`) so the list is the map's legend, rounds
+  won and average distance (`playerRecords` in `src/lib/party/standings.ts`, tested), and a 1 px rule towards the best score.
+- **Kept:** Play again, Change (lobby), the host's two-click Leave, ties, the layouts and map padding from D-032.
+
+## D-034 — Online duels: 1 vs 1 and 2 vs 2 (ranked, unranked, private by code)
+- **Context:** the owner asked for WorldGuessr-style online 1 vs 1 and 2 vs 2 (2026-11-28). **Mechanics only**, in
+  WhereOnEarth's own look. The owner chose "public queue + invite a friend with a code" (Claude's pick), because a new
+  game's queue is often empty — 2 vs 2 needs four people searching at the same moment.
+- **Rules** (`src/lib/duel/rules.ts`, tested): 5,000 health per side; 60 s rounds; once anyone guesses, everyone else
+  has 15 s; the side with the lower round score loses the points gap × multiplier (×1 for rounds 1–3, then +0.5 per
+  round: ×1.5, ×2 …); a tie hurts nobody; first side at 0 loses; safety stop after 15 rounds (more health wins, equal =
+  draw). 2 vs 2: one health bar per team, each team's BEST guess counts. An unlocked pin counts when time runs out.
+  Leaving (or 30 s disconnected) = your team plays on; a team with nobody left forfeits.
+- **Accounts required (owner, 2026-11-29):** EVERY duel — ranked, unranked and private by code — needs a signed-in
+  player (party mode stays open to guests). The server is the guard: `requireAccount()` in `duelServer.ts` checks the
+  signed party ticket (`src/lib/party/ticket.ts`) for queue / create / join and answers guests or forged passes with
+  "Sign in to play duels."; players always appear under their account name (the messages carry no name).
+- **Ranked:** Elo, K = 32, start 1000, separate
+  rating per mode (`DuelRating` model: userId + mode unique, rating, wins/losses/draws). 2 vs 2 uses each team's
+  average rating and teammates move together. Leaving a ranked duel counts as a loss.
+- **Matchmaking** (`src/lib/duel/matchmaker.ts`, tested): unranked = first come, first served; ranked = the
+  longest-waiting player gets the closest rating within 150 points, widening 10 points per second, anyone after 60 s.
+  2 vs 2 teams are balanced (strongest + weakest vs the middle two). One search per account.
+- **Private duels:** 6-digit code (always unranked), creator presses Start, 2 vs 2 players switch team in the lobby.
+- **Where it runs:** inside the party server program on the same port, WebSocket path `/duel`
+  (`src/party/duelServer.ts`). `src/party/server.ts` now routes upgrades by path (`noServer` + an `upgrade` handler that
+  also checks the website origin); "/" still goes to parties. No new service or hosting needed. The room logic is plain
+  code (`src/lib/duel/duelRoom.ts`, tested), like party mode's `room.ts`. Duels are not saved as games (only ratings).
+- **Website:** the home page's Ranked / Unranked cards ("1 vs 1", "2 vs 2") ARE the menu (owner: no second options
+  box). They open `/duel?mode=1v1|2v2&ranked=1`, which starts searching as soon as it connects; `/duel?code=123456`
+  (an invite link) joins straight away; `/duel` with neither goes home. Signed out → one "Sign in to duel" card
+  (Sign in returns to the same link, or Create account / Home). Then: searching (Cancel → home; "Invite a friend with a
+  code" creates a private duel of the same size), private waiting room, intro "you vs them", the round (same growing
+  guess map, map styles and pins as single player), round card (both sides' best score + damage), final
+  (Victory/Defeat/Draw + rating change; Find another duel / Home). Leaving or forfeiting goes home.
+  `GoogleGameMap` remembers Google's `gm_authFailure` (key refused) for the whole visit and stops drawing on the broken
+  map instead of crashing the page.
+- **Same trade-off as single player and party:** the round's location is sent to the browser (Street View needs it);
+  scores are always computed on the server.
+- **Tests:** 30 unit tests (`rules`, `duelRoom`, `matchmaker`) + a scripted WebSocket run (queue → match → rounds →
+  damage → end; ranked ratings; 2 vs 2 best guess and forfeit; private code, rejoin, forfeit; guests and forged passes
+  refused for ranked, unranked, create and join; party still on "/"; foreign origins refused) — 28 checks.
+- **Status:** Accepted (2026-11-28).
+
+## D-035 — Rotated phones: rotate on every upright phone, and own the map gestures while rotated
+
+- **Problem:** on phones the app is turned 90° by CSS (`.mobile-app-stage`), but (1) it rotated only sometimes, and
+  (2) dragging Street View moved it the wrong way.
+- **Cause 1:** the rotation rule also required `max-aspect-ratio: 9/16`. A phone's viewport height changes when the
+  browser's toolbars show or hide, so the same iPhone was rotated with Safari's bars hidden (390×763) and not rotated
+  with them shown (390×664); iPhone SE and 16:9 Androids never rotated. A swipe on the unrotated page could hide the
+  bars and flip the layout mid-gesture.
+- **Fix 1:** rotate whenever `(max-width: 600px) and (pointer: coarse) and (orientation: portrait)`. The TypeScript
+  copy lives in one place, `src/lib/forcedLandscape.ts` (`FORCED_LANDSCAPE_QUERY`); globals.css must match it.
+  On the smallest phones (rotated canvas under 600px wide) the menu shows icons only (labels kept for screen readers).
+- **Cause 2:** Google's Street View listens for touch events and window/document pointer events, not only pointer
+  events on its own element. Our adapter only stopped `pointermove`, so Google kept dragging in raw (unrotated) axes:
+  a swipe to the player's right tilted the view instead of turning it. The adapter also lost the finger after its
+  first move (capturing it made Google's element report "lost capture", which ended the gesture).
+- **Fix 2:** while rotated, Street View gets no raw touch/pointer/mouse events from the scene. We turn and tilt it at
+  Google's own measured rate (≈188° per panorama width at zoom 0, same on both axes, halving per zoom level; scene
+  follows the finger), pinch-zoom it, and pass taps on as a click with the position turned back into the panorama's
+  axes. Google's buttons and road arrows still get their events directly. The guess map gained two-finger pinch zoom
+  that keeps the pinched place under the fingers. Pure math in `src/lib/map/rotatedMapInteraction.ts` (tested).
+- **Verified:** in Chrome with phone emulation (touch, 6 phone sizes): every size rotates; rotated Street View swipes
+  give −22.41° / +22.41° vs Google's native −22.44° / +22.44°; guess map pans with the finger, pinch = exact zoom
+  steps, tap pin within 4px; unrotated landscape unchanged. Not verifiable there: walking by tapping the road (it
+  doesn't happen in headless Chrome even unrotated) — check on a real phone.
+- **Status:** Accepted (2026-11-29).

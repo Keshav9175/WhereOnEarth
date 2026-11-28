@@ -5,5 +5,19 @@ export const GLASS = "rounded-2xl border border-white/15 bg-slate-950/60 shadow-
 
 export const PRIMARY_BUTTON = `inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-bold ${PRIMARY_FILL} disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white`;
 
+// The Guess button "lights up" once a pin is on the map: dim grey glass before (nothing to guess yet),
+// the bright blue main button after. Busy ("Checking…") keeps the blue so it doesn't flicker grey.
+export function guessButtonClass(hasPin: boolean) {
+  const base =
+    "inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-bold transition-[background-color,color,box-shadow] duration-200 disabled:cursor-not-allowed focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white";
+  return hasPin
+    ? `${base} ${PRIMARY_FILL} ring-2 ring-sky-300/60 disabled:opacity-80`
+    : `${base} bg-slate-900/85 text-white/55 ring-1 ring-white/15 backdrop-blur-md`;
+}
+
+// A plain outline button for end-of-game panels: white focus ring, so nothing there uses the yellow accent.
+export const QUIET_BUTTON =
+  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold text-white ring-1 ring-white/25 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+
 export const SECONDARY_BUTTON =
   "inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold text-white ring-1 ring-white/30 hover:bg-white/10 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-300";

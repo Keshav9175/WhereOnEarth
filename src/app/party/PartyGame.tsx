@@ -1,20 +1,37 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, LogOut, MapPin, Timer, Trophy } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Check, MapPin, Timer } from "lucide-react";
 import { GoogleGameMap, type GameMapView, type PartyMapRound } from "@/components/GoogleGameMap";
 import { StreetViewPanorama } from "@/components/StreetViewPanorama";
-import { MAX_SCORE } from "@/lib/game/scoring";
+import { FORCED_LANDSCAPE_QUERY } from "@/lib/forcedLandscape";
 import type { ClientMessage, PartyView } from "@/lib/party/protocol";
 import type { Coordinates } from "@/types/geo";
-import { GLASS, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../play/gameStyles";
+import { GLASS, PRIMARY_BUTTON } from "../play/gameStyles";
 import { GuessMapControls } from "../play/GuessMapControls";
 import { useGuessMapExpansion } from "../play/useGuessMapExpansion";
 import { useGuessMapSize } from "../play/useGuessMapSize";
 import { LAST_GUESSER_SECONDS, RESULTS_SECONDS } from "@/lib/party/room";
+import { PartyFinal } from "./PartyFinal";
 import { PartyHud } from "./PartyHud";
 
 const GROW_MOTION = "transition-[width,height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]";
+
+// Where the final standings card sits, so the map can keep its pins clear of it:
+// "wide" = card floating on the right (`md:` in PartyFinal), "phone" = the same on a landscape phone
+// (globals.css .mobile-party-final, a narrower card), "stacked" = sheet under the map.
+const WIDE = "(min-width: 768px)";
+const PHONE_LANDSCAPE = `(max-height: 500px) and (pointer: coarse) and (orientation: landscape), ${FORCED_LANDSCAPE_QUERY}`;
+type FinalLayout = "wide" | "phone" | "stacked";
+function subscribeFinalLayout(onChange: () => void) {
+  const queries = [WIDE, PHONE_LANDSCAPE].map((query) => window.matchMedia(query));
+  queries.forEach((query) => query.addEventListener("change", onChange));
+  return () => queries.forEach((query) => query.removeEventListener("change", onChange));
+}
+const currentFinalLayout = (): FinalLayout =>
+  window.matchMedia(PHONE_LANDSCAPE).matches ? "phone" : window.matchMedia(WIDE).matches ? "wide" : "stacked";
+const stackedOnServer = (): FinalLayout => "stacked";
+const FINAL_RIGHT_PADDING: Record<FinalLayout, number> = { wide: 440, phone: 370, stacked: 50 };
 const km = (value: number) => `${Math.round(value).toLocaleString()} km`;
 
 // Seconds left in the round, using the SERVER's clock (clockOffset = server time − this computer's time),
@@ -62,13 +79,15 @@ type PartyGameProps = {
   onLeave: () => void;
   clockOffset: number;
   error: string | null;
+  online: boolean; // the live connection is up
+  starting: boolean; // the host pressed Play again and the server is picking the places
 };
 
 // The party game: rounds (Street View + guess map), round results (everyone's pins) and the final standings.
 // Like single player, the panorama and the Google map are created ONCE and only moved (Google counts every
 // one created), so a whole party game costs each player 1 Street View + 1 map load.
-export function PartyGame({ view, send, onLeave, clockOffset, error }: PartyGameProps) {
-  const isHost = view.you === view.hostId;
+export function PartyGame({ view, send, onLeave, clockOffset, error, online, starting }: PartyGameProps) {
+  const finalLayout = useSyncExternalStore(subscribeFinalLayout, currentFinalLayout, stackedOnServer);
   const players = new Map(view.players.map((player) => [player.id, player]));
   const [draft, setDraft] = useState<Coordinates | null>(null);
   // Where Street View points. Kept between rounds so the panorama stays mounted.
@@ -134,13 +153,19 @@ export function PartyGame({ view, send, onLeave, clockOffset, error }: PartyGame
     mapBox = `mobile-game-map ${mobileMapExpanded ? "mobile-game-map-expanded" : ""} z-10 right-16 bottom-[5.75rem] left-3 h-48 rounded-2xl shadow-2xl ring-2 ring-white/40 sm:left-auto ${GROW_MOTION} ${mapSize.boxClass}`;
   } else {
     const rounds = view.phase === "final" ? view.history.map(toMapRound) : view.result ? [toMapRound({ roundNumber: view.roundNumber, ...view.result })] : [];
-    mapView = { mode: "party", rounds };
-    // Round results: the whole screen is map (like WorldGuessr). Final standings: map beside the panel.
-    mapBox = view.phase === "final" ? "inset-x-0 top-0 h-[45%] lg:right-[24rem] lg:h-full" : "inset-0";
+    // Final standings beside a card on the right: the map keeps its pins clear of it.
+    const besideCard = view.phase === "final" && finalLayout !== "stacked";
+    mapView = {
+      mode: "party",
+      rounds,
+      ...(besideCard && { fitPadding: { top: 90, right: FINAL_RIGHT_PADDING[finalLayout], bottom: 40, left: 40 } }),
+    };
+    // Round results: the whole screen is map (like WorldGuessr). Final standings: full map with the card
+    // floating on it (wide screens, landscape phones), or the map on top with the standings sheet under it.
+    mapBox = view.phase === "final" ? "mobile-party-final-map inset-x-0 top-0 h-[45%] md:inset-0 md:h-full" : "inset-0";
   }
 
   const waitingFor = view.players.filter((player) => player.connected && !player.guessed).length;
-  const standings = [...view.players].sort((a, b) => b.score - a.score);
   const roundRanking = [...(view.result?.guesses ?? [])].sort((a, b) => b.score - a.score);
   const roundBest = roundRanking[0];
   const myRoundGuess = view.result?.guesses.find((guess) => guess.playerId === view.you);
@@ -192,53 +217,8 @@ export function PartyGame({ view, send, onLeave, clockOffset, error }: PartyGame
         </div>
       )}
 
-      {/* ---------- Final standings: side panel ---------- */}
-      {view.phase === "final" && (
-        <section
-          aria-live="polite"
-          className="absolute inset-x-0 bottom-0 z-20 flex h-[55%] flex-col gap-4 overflow-y-auto border-white/10 bg-gradient-to-b from-[#062a5f] to-[#020f2b] p-5 shadow-2xl lg:inset-y-0 lg:left-auto lg:h-full lg:w-[24rem] lg:border-l lg:pt-24"
-        >
-          {view.phase === "final" && (
-            <>
-              <div className="text-center">
-                <Trophy aria-hidden="true" className="mx-auto size-10 text-amber-300" />
-                <p className="mt-1 text-xs font-semibold tracking-[0.25em] text-amber-300/90 uppercase">Final standings</p>
-                <h2 className="mt-1 text-2xl font-extrabold">{standings[0]?.name} wins!</h2>
-              </div>
-              <ol className="flex flex-col gap-1.5">
-                {standings.map((player, index) => (
-                  <li
-                    key={player.id}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${index === 0 ? "bg-amber-300/15 ring-1 ring-amber-300/50" : "bg-white/5"}`}
-                  >
-                    <span className="w-5 text-center font-bold text-white/70">{index + 1}</span>
-                    <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ background: player.color }} />
-                    <span className="min-w-0 flex-1 truncate font-semibold">
-                      {player.name}
-                      {player.id === view.you && <span className="font-normal text-white/55"> (you)</span>}
-                    </span>
-                    <span className="text-right tabular-nums">
-                      <strong className="block text-amber-300">{player.score.toLocaleString()}</strong>
-                      <span className="text-xs text-white/50">/ {(MAX_SCORE * view.totalRounds).toLocaleString()}</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              {isHost ? (
-                <button type="button" onClick={() => send({ type: "backToLobby" })} className={PRIMARY_BUTTON}>
-                  Play again (back to lobby)
-                </button>
-              ) : (
-                <p className="rounded-xl bg-white/5 px-4 py-2.5 text-center text-white/70">The host can start another game.</p>
-              )}
-            </>
-          )}
-
-          <button type="button" onClick={onLeave} className={SECONDARY_BUTTON}>
-            <LogOut aria-hidden="true" className="size-4" /> Leave party
-          </button>
-        </section>
-      )}
+      {/* ---------- Final standings: a frosted card over the map of every round ---------- */}
+      {view.phase === "final" && <PartyFinal view={view} send={send} onLeave={onLeave} online={online} starting={starting} />}
 
       {/* ---------- Round results: ONE small card on the full-screen map (like WorldGuessr) ---------- */}
       {view.phase === "results" && view.result && (

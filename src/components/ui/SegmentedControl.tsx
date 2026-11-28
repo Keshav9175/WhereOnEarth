@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, type KeyboardEvent } from "react";
+import { GLASS_ACTIVE, GLASS_FIELD } from "./glass";
 
 export type Segment<T extends string | number> = { value: T; label: string; title?: string };
 
@@ -44,7 +45,7 @@ export function SegmentedControl<T extends string | number>({
         role="radiogroup"
         aria-labelledby={`${id}-label`}
         aria-disabled={disabled}
-        className="flex gap-1 rounded-xl border border-white/10 bg-slate-950/50 p-1"
+        className={`flex gap-1 rounded-xl p-1 ${GLASS_FIELD}`}
       >
         {segments.map((segment, index) => {
           const checked = segment.value === value;
@@ -62,7 +63,7 @@ export function SegmentedControl<T extends string | number>({
               onKeyDown={(event) => onKey(event, index)}
               className={`flex-1 rounded-lg px-2 py-2 text-sm font-semibold tabular-nums transition focus-visible:outline-2 focus-visible:outline-amber-300 disabled:cursor-not-allowed ${
                 checked
-                  ? "bg-gradient-to-b from-sky-500 to-blue-700 text-white shadow-md shadow-blue-900/50"
+                  ? GLASS_ACTIVE
                   : `text-white/75 ${disabled ? "" : "cursor-pointer hover:bg-white/10 hover:text-white"}`
               }`}
             >

@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDownRight, ArrowUpLeft, Maximize2, Minimize2, Pin, PinOff } from "lucide-react";
+import { MapStyleSwitcher } from "./MapStyleSwitcher";
 import type { GuessMapSize } from "./useGuessMapSize";
 
 const BUTTON =
@@ -22,6 +23,7 @@ export function GuessMapControls({
 }) {
   return (
     <>
+      <MapStyleSwitcher />
       <div
         role="toolbar"
         aria-label="Map size"

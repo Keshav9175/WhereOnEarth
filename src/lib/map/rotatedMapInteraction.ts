@@ -55,6 +55,44 @@ export function rotatedMapPixelToCoordinates(
   );
 }
 
+// Pinch zoom: the map center that puts the geographic point `anchor` under the map-local `pixel`
+// (the middle of the two fingers) at `zoom`, so the pinched place stays under the fingers.
+export function centerKeepingPointAtPixel(
+  anchor: Coordinates,
+  zoom: number,
+  pixel: { x: number; y: number },
+  size: { width: number; height: number },
+): Coordinates {
+  const world = toWorldPixel(anchor, zoom);
+  return fromWorldPixel(
+    world.x - (pixel.x - size.width / 2),
+    world.y - (pixel.y - size.height / 2),
+    world.scale,
+  );
+}
+
+// Measured on Google's own (unrotated) Street View drag: at zoom 0 a finger moving the full width of
+// the panorama turns the view about 188°. The rate is the same on both axes, independent of the
+// panorama's height, and halves with each zoom level.
+const STREET_VIEW_DEGREES_PER_WIDTH = 188;
+
+// Convert a screen-space finger drag on the rotated Street View into its new heading/pitch.
+// Like Google's own drag, the scene follows the finger: right → turn left, down → look up.
+export function panoramaPovForRotatedDrag(
+  pov: { heading: number; pitch: number },
+  zoom: number,
+  viewWidth: number,
+  screenDelta: { x: number; y: number },
+): { heading: number; pitch: number } {
+  const local = screenDeltaToRotatedMapDelta(screenDelta);
+  const degreesPerPixel = STREET_VIEW_DEGREES_PER_WIDTH / (viewWidth * 2 ** zoom);
+  const heading = (pov.heading - local.x * degreesPerPixel) % 360;
+  return {
+    heading: heading < 0 ? heading + 360 : heading,
+    pitch: Math.max(-90, Math.min(90, pov.pitch + local.y * degreesPerPixel)),
+  };
+}
+
 // Convert a screen-space finger drag to the corresponding center movement on the unrotated map.
 export function panCenterForRotatedDrag(
   center: Coordinates,

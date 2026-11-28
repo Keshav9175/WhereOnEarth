@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadGoogleLibrary, MAPS_API_KEY } from "@/lib/google/mapsLoader";
-import { screenDeltaToRotatedMapDelta } from "@/lib/map/rotatedMapInteraction";
+import { FORCED_LANDSCAPE_QUERY } from "@/lib/forcedLandscape";
+import { panoramaPovForRotatedDrag, screenToRotatedMapPixel } from "@/lib/map/rotatedMapInteraction";
 import type { Movement } from "@/lib/party/protocol";
 import type { Coordinates } from "@/types/geo";
 
@@ -146,91 +147,134 @@ export function StreetViewPanorama({
           panoramaRef.current.setZoom(0);
         }
 
-        const forcedLandscape = window.matchMedia(
-          "(max-width: 600px) and (max-aspect-ratio: 9/16) and (pointer: coarse) and (orientation: portrait)",
-        );
-        type ActivePointer = { id: number; startX: number; startY: number; lastX: number; lastY: number; dragging: boolean };
-        let activePointer: ActivePointer | null = null;
+        // Rotated phones (globals.css turns the whole app 90°): Google's own Street View gestures read the
+        // finger in raw screen axes, so a swipe to the player's right would tilt the view instead of turning
+        // it. While rotated, Google gets no raw touch/pointer/mouse events from the scene at all; we turn,
+        // tilt and zoom it ourselves, and hand taps over as a click in the panorama's own axes.
+        const forcedLandscape = window.matchMedia(FORCED_LANDSCAPE_QUERY);
+        // Fingers on the scene (screen position by pointer id): one finger turns/tilts, two pinch-zoom.
+        const fingers = new Map<number, { x: number; y: number }>();
+        let downX = 0;
+        let downY = 0;
+        let dragging = false;
+        let pinch: { startZoom: number; startDistance: number } | null = null;
         const updateGestureMode = () => {
           container.style.touchAction = forcedLandscape.matches ? "none" : "";
-          activePointer = null;
+          fingers.clear();
+          pinch = null;
         };
+        // Google's buttons and links work by what was touched, not where, so they stay Google's.
         const isGoogleControl = (target: EventTarget | null) =>
           target instanceof Element &&
           Boolean(target.closest("button, a, [role='button'], .gm-control-active, .gm-svpc, .gm-fullscreen-control"));
-        const stopGoogleDrag = (event: PointerEvent) => {
-          event.preventDefault();
-          event.stopImmediatePropagation();
+        const fingerDistance = () => {
+          const [a, b] = [...fingers.values()];
+          return Math.hypot(a.x - b.x, a.y - b.y);
+        };
+        // Runs for every raw event before it reaches Google's scene. Not preventDefault: a tap must still
+        // produce its click (handled by retargetTap below).
+        const shieldFromGoogle = (event: Event) => {
+          if (forcedLandscape.matches && !isGoogleControl(event.target)) event.stopPropagation();
         };
         const onPointerDown = (event: PointerEvent) => {
-          if (!forcedLandscape.matches || rulesRef.current.movement === "nmpz" || isGoogleControl(event.target)) return;
+          if (!forcedLandscape.matches || isGoogleControl(event.target)) return;
           if (event.pointerType === "mouse" && event.button !== 0) return;
-          // Let taps reach Google unchanged (including click-to-go); only take over once this becomes a drag.
-          activePointer = {
-            id: event.pointerId,
-            startX: event.clientX,
-            startY: event.clientY,
-            lastX: event.clientX,
-            lastY: event.clientY,
-            dragging: false,
-          };
+          fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (fingers.size === 1) {
+            downX = event.clientX;
+            downY = event.clientY;
+            dragging = false;
+          } else if (fingers.size === 2) {
+            dragging = true; // a pinch is never a tap
+            pinch = { startZoom: panoramaRef.current?.getZoom() ?? 0, startDistance: fingerDistance() };
+          }
         };
         const onPointerMove = (event: PointerEvent) => {
-          if (!forcedLandscape.matches || activePointer?.id !== event.pointerId) return;
-          const pointer = activePointer;
-          if (!pointer.dragging && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) > 5) {
-            pointer.dragging = true;
+          const last = fingers.get(event.pointerId);
+          if (!forcedLandscape.matches || !last) return;
+          const now = { x: event.clientX, y: event.clientY };
+          fingers.set(event.pointerId, now);
+          const panorama = panoramaRef.current;
+          // NMPZ: no turning or zooming (its overlay normally catches the fingers first anyway).
+          if (!panorama || rulesRef.current.movement === "nmpz") return;
+
+          if (pinch && fingers.size >= 2) {
+            if (pinch.startDistance > 0) {
+              // Fingers twice as far apart = one zoom level closer.
+              panorama.setZoom(Math.max(0, pinch.startZoom + Math.log2(fingerDistance() / pinch.startDistance)));
+            }
+            return;
+          }
+
+          if (!dragging && Math.hypot(now.x - downX, now.y - downY) > 5) {
+            dragging = true;
             try {
               container.setPointerCapture(event.pointerId);
             } catch {
               // Continue handling drags that remain within the panorama if capture is unavailable.
             }
           }
-          if (!pointer.dragging) return;
-          stopGoogleDrag(event);
-
-          const screenDelta = { x: event.clientX - pointer.lastX, y: event.clientY - pointer.lastY };
-          pointer.lastX = event.clientX;
-          pointer.lastY = event.clientY;
-          const panorama = panoramaRef.current;
-          const size = { width: container.clientWidth, height: container.clientHeight };
-          const zoom = panorama?.getZoom() ?? 0;
-          if (!panorama || size.width <= 0 || size.height <= 0) return;
-
-          // Google Street View's default horizontal field of view is about 180° at zoom 0,
-          // halving for each zoom step. The viewport is landscape-sized inside this rotated stage.
-          const horizontalFov = Math.min(179, 180 / 2 ** zoom);
-          const verticalFov =
-            (2 * Math.atan(Math.tan((horizontalFov * Math.PI) / 360) * (size.height / size.width)) * 180) /
-            Math.PI;
-          const localDelta = screenDeltaToRotatedMapDelta(screenDelta);
-          const pov = panorama.getPov();
-          panorama.setPov({
-            heading: pov.heading - (localDelta.x * horizontalFov) / size.width,
-            pitch: Math.max(-90, Math.min(90, pov.pitch - (localDelta.y * verticalFov) / size.height)),
-          });
+          if (!dragging || container.clientWidth <= 0) return;
+          panorama.setPov(
+            panoramaPovForRotatedDrag(panorama.getPov(), panorama.getZoom() ?? 0, container.clientWidth, {
+              x: now.x - last.x,
+              y: now.y - last.y,
+            }),
+          );
         };
         const finishPointer = (event: PointerEvent) => {
-          if (activePointer?.id !== event.pointerId) return;
-          if (activePointer.dragging) stopGoogleDrag(event);
-          activePointer = null;
+          // Capturing the finger (above) takes it from Google's scene, which then reports "lost capture";
+          // only a capture lost by the container itself ends the gesture.
+          if (event.type === "lostpointercapture" && event.target !== container) return;
+          if (!fingers.delete(event.pointerId)) return;
+          if (fingers.size < 2) pinch = null;
           if (container.hasPointerCapture(event.pointerId)) container.releasePointerCapture(event.pointerId);
         };
+        // Google places a tap (walk there, double-tap zoom) from its raw screen position, which the rotation
+        // turns 90°. Give Google the same tap again with the position turned back into the panorama's axes.
+        const retargetTap = (event: MouseEvent) => {
+          if (!forcedLandscape.matches || !event.isTrusted || isGoogleControl(event.target)) return;
+          event.stopPropagation();
+          event.preventDefault();
+          if (dragging || !event.target) return;
+          const rect = container.getBoundingClientRect();
+          const local = screenToRotatedMapPixel(event.clientX, event.clientY, rect);
+          event.target.dispatchEvent(
+            new MouseEvent(event.type, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              view: window,
+              detail: event.detail,
+              button: event.button,
+              clientX: rect.left + local.x,
+              clientY: rect.top + local.y,
+            }),
+          );
+        };
+
+        const shieldedEvents = [
+          "pointerdown", "pointermove", "pointerup", "pointercancel",
+          "touchstart", "touchmove", "touchend", "touchcancel",
+          "mousedown", "mousemove", "mouseup",
+        ] as const;
+        const listeners: [string, EventListener][] = [
+          ["pointerdown", onPointerDown as EventListener],
+          ["pointermove", onPointerMove as EventListener],
+          ["pointerup", finishPointer as EventListener],
+          ["pointercancel", finishPointer as EventListener],
+          ["lostpointercapture", finishPointer as EventListener],
+          ["click", retargetTap as EventListener],
+          ["dblclick", retargetTap as EventListener],
+          ...shieldedEvents.map((type): [string, EventListener] => [type, shieldFromGoogle]),
+        ];
 
         forcedLandscape.addEventListener("change", updateGestureMode);
         updateGestureMode();
-        container.addEventListener("pointerdown", onPointerDown, true);
-        container.addEventListener("pointermove", onPointerMove, true);
-        container.addEventListener("pointerup", finishPointer, true);
-        container.addEventListener("pointercancel", finishPointer, true);
-        container.addEventListener("lostpointercapture", finishPointer, true);
+        listeners.forEach(([type, listener]) => container.addEventListener(type, listener, true));
         pointerAdapterCleanupRef.current = () => {
           forcedLandscape.removeEventListener("change", updateGestureMode);
-          container.removeEventListener("pointerdown", onPointerDown, true);
-          container.removeEventListener("pointermove", onPointerMove, true);
-          container.removeEventListener("pointerup", finishPointer, true);
-          container.removeEventListener("pointercancel", finishPointer, true);
-          container.removeEventListener("lostpointercapture", finishPointer, true);
+          listeners.forEach(([type, listener]) => container.removeEventListener(type, listener, true));
           container.style.touchAction = "";
         };
         setError(null);

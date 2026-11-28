@@ -14,8 +14,9 @@ import type { GameMap } from "@/lib/maps/catalog";
 import { ExitGameButton } from "./ExitGameButton";
 import { MapSwitcher, type CountryChoice } from "./MapSwitcher";
 import { GameSummary } from "./GameSummary";
-import { GLASS, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./gameStyles";
+import { GLASS, guessButtonClass, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./gameStyles";
 import { GuessMapControls } from "./GuessMapControls";
+import { GuessMapInfoBar } from "./GuessMapInfoBar";
 import { useGuessMapExpansion } from "./useGuessMapExpansion";
 import { useGuessMapSize } from "./useGuessMapSize";
 
@@ -233,17 +234,21 @@ export function PlayGame({ map, countryMaps }: PlayGameProps) {
           While guessing it opens (towards the left) when hovered or focused, to the size the player chose. */}
       <section
         aria-label={mapView.mode === "guess" ? "Guess map: click to place your pin" : "Map"}
-        className={`absolute overflow-hidden ${mapBox}`}
+        className={`absolute flex flex-col overflow-hidden ${mapBox}`}
         ref={mapBoxRef}
       >
-        <GoogleGameMap view={mapView} />
-        {mapView.mode === "guess" && (
-          <GuessMapControls
-            size={mapSize}
-            mobileExpanded={mobileMapExpanded}
-            onToggleMobile={() => setMobileMapExpanded((expanded) => !expanded)}
-          />
-        )}
+        {/* The map takes all the room left above the info strip. Its controls float over the map only. */}
+        <div className="relative min-h-0 flex-1">
+          <GoogleGameMap view={mapView} />
+          {mapView.mode === "guess" && (
+            <GuessMapControls
+              size={mapSize}
+              mobileExpanded={mobileMapExpanded}
+              onToggleMobile={() => setMobileMapExpanded((expanded) => !expanded)}
+            />
+          )}
+        </div>
+        {mapView.mode === "guess" && <GuessMapInfoBar mode="Singleplayer" map={map} />}
       </section>
 
       {/* ---------- Guessing: the Guess button under the map (same width, grows with it) ---------- */}
@@ -252,7 +257,7 @@ export function PlayGame({ map, countryMaps }: PlayGameProps) {
           ref={guessButtonRef}
           className={`mobile-guess-button ${mobileMapExpanded ? "mobile-guess-button-expanded" : ""} absolute right-16 bottom-10 left-3 z-10 sm:left-auto ${GROW_MOTION} ${mapSize.widthClass}`}
         >
-          <button type="button" onClick={submitGuess} disabled={!guess || busy} className={`${PRIMARY_BUTTON} w-full`}>
+          <button type="button" onClick={submitGuess} disabled={!guess || busy} className={guessButtonClass(guess !== null)}>
             <MapPin aria-hidden="true" className="size-5" />
             {busy ? "Checking…" : "Guess"}
           </button>

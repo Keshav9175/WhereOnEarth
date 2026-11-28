@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { GLASS_FIELD } from "./glass";
 
 export type SelectOption = { value: string; label: string; hint?: string };
 
@@ -99,8 +100,8 @@ export function Select({ label, value, options, onChange, disabled = false }: Se
         aria-labelledby={`${id}-label ${id}-value`}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onButtonKey}
-        className={`flex w-full items-center gap-3 rounded-xl border bg-slate-950/50 px-3.5 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-amber-300 disabled:cursor-not-allowed disabled:opacity-70 ${
-          open ? "border-sky-400/70 ring-2 ring-sky-400/25" : "border-white/15 enabled:hover:border-white/35"
+        className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-amber-300 disabled:cursor-not-allowed disabled:opacity-70 ${
+          open ? "border border-sky-400/70 bg-slate-950/35 ring-2 ring-sky-400/25" : `${GLASS_FIELD} enabled:hover:border-white/35`
         } ${disabled ? "" : "cursor-pointer"}`}
       >
         <span id={`${id}-value`} className="min-w-0 flex-1">
@@ -119,7 +120,7 @@ export function Select({ label, value, options, onChange, disabled = false }: Se
         aria-labelledby={`${id}-label`}
         aria-activedescendant={open ? `${id}-option-${activeIndex}` : undefined}
         onKeyDown={onListKey}
-        className={`absolute top-full right-0 left-0 z-50 mt-2 max-h-72 origin-top overflow-y-auto rounded-xl border border-white/15 bg-slate-950/95 p-1.5 shadow-2xl shadow-black/50 backdrop-blur-md transition duration-150 focus:outline-none ${
+        className={`absolute top-full right-0 left-0 z-50 mt-2 max-h-72 origin-top overflow-y-auto rounded-xl border border-white/20 bg-[#0c1d40]/[0.97] p-1.5 shadow-2xl shadow-black/60 inset-shadow-[0_1px_0_rgba(255,255,255,0.12)] transition duration-150 focus:outline-none ${
           open ? "visible scale-100 opacity-100" : "invisible scale-95 opacity-0"
         }`}
       >

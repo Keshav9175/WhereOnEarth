@@ -220,6 +220,65 @@ describe("PartyRoom: playing", () => {
   });
 });
 
+// Plays the rest of a game, from wherever it is, to the final standings (everyone guesses Paris).
+function finishGame(room: PartyRoom, host: string, players: string[]) {
+  while (room.phase !== "final") {
+    if (room.phase === "results") {
+      room.next(host, 0);
+      continue;
+    }
+    for (const player of players) room.guess(player, { lat: PARIS.lat, lng: PARIS.lng }, 0);
+    room.endRound(0);
+  }
+}
+
+describe("PartyRoom: play again", () => {
+  it("lets the host start the next game straight from the final standings, with the same team and settings", () => {
+    const room = roomWith("ana", "ben");
+    room.updateSettings("ana", { ...BASE_SETTINGS, rounds: 3, roundSeconds: 30, movement: "nmpz" });
+    room.start("ana", FIVE_ROUNDS, 0);
+    finishGame(room, "ana", ["ana", "ben"]);
+    expect(room.viewFor("ana").phase).toBe("final");
+
+    room.start("ana", FIVE_ROUNDS, 1000);
+    const view = room.viewFor("ben");
+    expect(view.phase).toBe("round");
+    expect(view.roundNumber).toBe(1);
+    expect(view.totalRounds).toBe(3);
+    expect(view.settings).toMatchObject({ rounds: 3, roundSeconds: 30, movement: "nmpz" });
+    expect(view.endsAt).toBe(1000 + 30_000);
+    expect(view.players.map((player) => [player.name, player.score])).toEqual([
+      ["ana", 0],
+      ["ben", 0],
+    ]);
+    expect(view.history).toEqual([]); // the old game's rounds don't leak into the new one
+  });
+
+  it("still lets the host change the settings first (back to the lobby), then start", () => {
+    const room = roomWith("ana");
+    room.start("ana", FIVE_ROUNDS, 0);
+    finishGame(room, "ana", ["ana"]);
+    room.backToLobby("ana");
+    room.updateSettings("ana", { ...BASE_SETTINGS, rounds: 7 });
+    room.start("ana", Array.from({ length: 7 }, () => PARIS), 0);
+    expect(room.viewFor("ana").totalRounds).toBe(7);
+  });
+
+  it("only lets the host play again, and never in the middle of a game", () => {
+    const room = roomWith("ana", "ben");
+    room.start("ana", FIVE_ROUNDS, 0);
+    expect(() => room.checkCanStart("ana")).toThrow("already started"); // during a round
+    room.guess("ana", PARIS, 0);
+    room.guess("ben", PARIS, 0);
+    room.endRound(0);
+    expect(() => room.checkCanStart("ana")).toThrow("already started"); // on a round's results
+    room.next("ana", 0);
+    finishGame(room, "ana", ["ana", "ben"]);
+    expect(() => room.checkCanStart("ben")).toThrow("Only the host");
+    expect(() => room.checkCanStart("ana")).not.toThrow();
+  });
+});
+
 describe("PartyRoom: unlocked pins (like WorldGuessr)", () => {
   it("counts a player's LAST pin as their guess when time runs out", () => {
     const room = roomWith("ana", "ben");
