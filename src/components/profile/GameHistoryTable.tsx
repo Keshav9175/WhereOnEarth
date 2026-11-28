@@ -20,7 +20,8 @@ export function GameHistoryTable({ games, maxGameScore }: GameHistoryTableProps)
 
   return (
     <table className="w-full border-collapse text-left">
-      <thead>
+      {/* Sticky: the column names stay visible while the list scrolls inside its box. */}
+      <thead className="sticky top-0 z-10 bg-slate-950/95 backdrop-blur-md">
         <tr className="border-b border-white/15 text-xs tracking-wider text-white/60 uppercase">
           <th scope="col" className="py-3 pr-4 pl-2 font-semibold">
             Played

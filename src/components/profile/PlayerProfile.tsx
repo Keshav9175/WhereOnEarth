@@ -4,6 +4,9 @@ import { ROUNDS_PER_GAME } from "@/server/models/Game";
 import { getPlayerStats, listGamesForUser } from "@/server/services/playerService";
 import { getSignedInUser } from "@/server/session";
 import { SignOutButton } from "@/components/SignOutButton";
+import { PlayerPicture } from "@/components/avatar/PlayerPicture";
+import { getAvatar } from "@/server/services/avatarService";
+import { EditProfileButton } from "./EditProfileButton";
 import { GameHistoryTable } from "./GameHistoryTable";
 
 const HISTORY_LIMIT = 20;
@@ -18,10 +21,11 @@ export async function PlayerProfile() {
     redirect("/sign-in");
   }
 
-  // Both queries are independent, so run them at the same time.
-  const [stats, games] = await Promise.all([
+  // The queries are independent, so run them at the same time.
+  const [stats, games, avatar] = await Promise.all([
     getPlayerStats(user.id),
     listGamesForUser(user.id, HISTORY_LIMIT),
+    getAvatar(user.id),
   ]);
 
   const tiles = [
@@ -30,25 +34,23 @@ export async function PlayerProfile() {
     { label: "Average score", value: stats.averageScore },
     { label: "Total points", value: stats.totalScore },
   ];
-  const initial = user.name.trim().charAt(0).toUpperCase() || "?";
+  const displayName = user.username ?? user.name;
 
   return (
     <>
-      <div className="flex items-center gap-4">
-        <span
-          aria-hidden="true"
-          className="grid size-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-sky-400 to-blue-700 text-3xl font-bold ring-2 ring-sky-300/70"
-        >
-          {initial}
-        </span>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="truncate text-3xl font-bold">{user.name}</h1>
+      <div className="flex flex-wrap items-center gap-4">
+        <PlayerPicture avatar={avatar} name={displayName} className="size-16 text-3xl" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h1 className="truncate text-3xl font-bold">{displayName}</h1>
           <p className="text-white/70">Playing since {MEMBER_SINCE_FORMAT.format(user.createdAt)}</p>
         </div>
-        <SignOutButton
-          showLabel
-          className="ml-auto shrink-0 px-4 py-2 text-sm font-semibold text-white/85 ring-1 ring-white/25 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-amber-300"
-        />
+        <div className="flex shrink-0 items-center gap-2">
+          <EditProfileButton avatar={avatar} username={user.username} />
+          <SignOutButton
+            showLabel
+            className="shrink-0 px-4 py-2 text-sm font-semibold text-white/85 ring-1 ring-white/25 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-amber-300"
+          />
+        </div>
       </div>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -60,11 +62,14 @@ export async function PlayerProfile() {
         ))}
       </dl>
 
-      <section className="flex flex-col gap-3" aria-labelledby="history-heading">
+      {/* Takes the room left in the panel; the list scrolls inside its own box (tablet and up). */}
+      <section className="flex min-h-0 flex-1 flex-col gap-3" aria-labelledby="history-heading">
         <h2 id="history-heading" className="text-xl font-bold">
           Recent games
         </h2>
-        <GameHistoryTable games={games} maxGameScore={MAX_SCORE * ROUNDS_PER_GAME} />
+        <div className="min-h-0 flex-1 overflow-y-auto rounded-xl ring-1 ring-white/10 md:min-h-40" tabIndex={0} aria-label="Recent games list">
+          <GameHistoryTable games={games} maxGameScore={MAX_SCORE * ROUNDS_PER_GAME} />
+        </div>
       </section>
     </>
   );

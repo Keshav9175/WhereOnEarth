@@ -290,3 +290,8 @@ explain databases/MongoDB, then the owner creates a free MongoDB Atlas account a
     (win, guest, tie, solo, 8 players with a long name and a disconnected player) at 1536×735 and 362 px; 178 tests.
   Note: `.env.local` has `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` (used as the Maps key fallback) and no
   `NEXT_PUBLIC_PARTY_URL` (defaults to ws://localhost:3001 — set it again when the party server is hosted).
+- ✅ Player pictures + map pins (2026-11-29, Claude-built, D-037): three original mascots (Globo, Pinny, Compy) or an
+  uploaded picture (≤ 40 KB, server-checked), chosen once after sign-in (/choose-avatar) or via Edit profile; pictures
+  in the map pins (per-player colours) in single player, party and duels; bigger pins, short flag, dashed purple line;
+  /profile fits the screen with an inner-scrolling games list. Also: result-map pins no longer end up off screen.
+  Verified: tsc, lint, 198 tests, build, route guard checks; pin/mascot artwork checked on sea/land/satellite.

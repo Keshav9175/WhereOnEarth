@@ -1,3 +1,4 @@
+import type { AvatarRef } from "@/lib/avatars/mascots";
 import { haversineDistanceKm } from "@/lib/game/distance";
 import { calculateScore } from "@/lib/game/scoring";
 import type { Coordinates } from "@/types/geo";
@@ -28,6 +29,7 @@ type Player = {
   id: string;
   token: string; // secret, lets this player rejoin after a refresh
   name: string;
+  avatar: AvatarRef | null;
   userId: string | null; // signed-in account, or null for a guest
   rating: number | null; // ranked duels only
   team: Team;
@@ -107,7 +109,15 @@ export class DuelRoom {
 
   // ---------- Lobby ----------
 
-  addPlayer(input: { id: string; token: string; name: string; userId: string | null; rating?: number | null; team?: Team }) {
+  addPlayer(input: {
+    id: string;
+    token: string;
+    name: string;
+    userId: string | null;
+    avatar?: AvatarRef | null;
+    rating?: number | null;
+    team?: Team;
+  }) {
     if (this.phase !== "lobby") throw new DuelError("This duel has already started.");
     if (this.isFull()) throw new DuelError("This duel is full.");
     if (input.userId && [...this.players.values()].some((player) => player.userId === input.userId)) {
@@ -120,6 +130,7 @@ export class DuelRoom {
       id: input.id,
       token: input.token,
       name: input.name,
+      avatar: input.avatar ?? null,
       userId: input.userId,
       rating: input.rating ?? null,
       team,
@@ -295,6 +306,7 @@ export class DuelRoom {
     const players: DuelPlayer[] = [...this.players.values()].map((player) => ({
       id: player.id,
       name: player.name,
+      avatar: player.avatar,
       team: player.team,
       rating: this.ranked ? player.rating : null,
       signedIn: player.userId !== null,

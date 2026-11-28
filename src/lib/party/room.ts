@@ -1,3 +1,4 @@
+import type { AvatarRef } from "@/lib/avatars/mascots";
 import { haversineDistanceKm } from "@/lib/game/distance";
 import { calculateScore } from "@/lib/game/scoring";
 import type { Coordinates } from "@/types/geo";
@@ -23,6 +24,7 @@ type Player = {
   token: string; // secret, lets this player rejoin after a refresh
   name: string;
   color: string;
+  avatar: AvatarRef | null; // signed-in players' picture (D-037)
   userId: string | null; // signed-in account, or null for a guest
   score: number;
   connected: boolean;
@@ -87,7 +89,7 @@ export class PartyRoom {
 
   // ---------- Joining and leaving ----------
 
-  addPlayer(input: { id: string; token: string; name: string; userId: string | null; now: number }): void {
+  addPlayer(input: { id: string; token: string; name: string; userId: string | null; avatar?: AvatarRef | null; now: number }): void {
     if (this.locked) throw new PartyError("This party is locked.");
     if (this.players.size >= MAX_PARTY_PLAYERS) throw new PartyError(`This party is full (${MAX_PARTY_PLAYERS} players).`);
     // The same account can't take two seats.
@@ -96,7 +98,7 @@ export class PartyRoom {
     }
     const usedColors = new Set([...this.players.values()].map((player) => player.color));
     const color = PLAYER_COLORS.find((c) => !usedColors.has(c)) ?? PLAYER_COLORS[0];
-    this.players.set(input.id, { ...input, color, score: 0, connected: true, joinedAt: input.now });
+    this.players.set(input.id, { ...input, avatar: input.avatar ?? null, color, score: 0, connected: true, joinedAt: input.now });
     if (!this.hostId) this.hostId = input.id;
   }
 
@@ -289,6 +291,7 @@ export class PartyRoom {
           id: player.id,
           name: player.name,
           color: player.color,
+          avatar: player.avatar,
           score: player.score,
           connected: player.connected,
           guessed: Boolean(round && this.phase === "round" && round.guesses.has(player.id)),

@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { loadGoogleLibrary } from "@/lib/google/mapsLoader";
 import { useMapStyle } from "@/lib/map/mapStyle";
+import type { AvatarRef } from "@/lib/avatars/mascots";
 import {
   ANSWER_PIN_SVG,
-  GUESS_PIN_SVG,
+  guessPinSvg,
   numberedAnswerPinSvg,
   numberedGuessPinSvg,
   PIN_HEIGHT,
@@ -23,11 +24,12 @@ import type { Coordinates } from "@/types/geo";
 
 export type SummaryRound = { roundNumber: number; guess: Coordinates; answer: Coordinates };
 
-// Party games: one or more rounds, each with the answer and every player's guess in their colour.
+// Party games and duels: one or more rounds, each with the answer and every player's guess in their colour,
+// with their picture (mascot / upload) in the pin when they have one (D-037).
 export type PartyMapRound = {
   roundNumber: number;
   answer: Coordinates;
-  guesses: (Coordinates & { playerId: string; name: string; color: string })[];
+  guesses: (Coordinates & { playerId: string; name: string; color: string; avatar?: AvatarRef | null })[];
 };
 
 // What the map should show right now. The SAME map is reused for all of these (see "billing" below).
@@ -43,10 +45,8 @@ export type GameMapView =
 // free Map ID in Google Cloud and set NEXT_PUBLIC_GOOGLE_MAP_ID before launch (Phase 10).
 const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID ?? "DEMO_MAP_ID";
 const WORLD_VIEW = { center: { lat: 20, lng: 0 }, zoom: 1 };
-// The guess → answer line: a thin dark line with a white edge, so it stays visible on the plain map
-// AND on dark satellite photos.
-const LINE_COLOR = "#1e293b";
-const LINE_EDGE_COLOR = "#ffffff";
+// The guess → answer line (owner's reference, 2026-11-29): bold purple dashes.
+const LINE_COLOR = "#5b21b6";
 
 type Libraries = {
   Polyline: typeof google.maps.Polyline;
@@ -114,11 +114,14 @@ function watchKeyRefusal(listener: () => void) {
 // it also counts toward our "Map loads per day" cap, shared with Street View). So this component creates
 // ONE map when it mounts and only changes its pins, lines and camera afterwards. PlayGame keeps it
 // mounted for the whole visit and just moves/resizes the box around it.
-export function GoogleGameMap({ view, className = "" }: { view: GameMapView; className?: string }) {
+// `yourAvatar`: your picture, shown in YOUR guess pins (guess and result views).
+export function GoogleGameMap({ view, className = "", yourAvatar = null }: { view: GameMapView; className?: string; yourAvatar?: AvatarRef | null }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const libsRef = useRef<Libraries | null>(null);
   const overlaysRef = useRef<Overlay[]>([]);
+  // The current "zoom so all pins show" (results, summary, party), or null while guessing.
+  const fitRef = useRef<(() => void) | null>(null);
   const pointerAdapterCleanupRef = useRef<(() => void) | null>(null);
   const previousModeRef = useRef<GameMapView["mode"]>("hidden");
   // Google's click listener is added once, so it reads the LATEST view through this ref.
@@ -314,7 +317,10 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
 
         resizeObserver = new ResizeObserver(() => {
           requestAnimationFrame(() => {
-            if (!cancelled) event.trigger(map, "resize");
+            if (cancelled) return;
+            event.trigger(map, "resize");
+            // Showing pins (results, summary, party)? Keep them all in view at the new size.
+            fitRef.current?.();
           });
         });
         resizeObserver.observe(container);
@@ -336,7 +342,8 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
   }, []);
 
   // Everything the overlays depend on, as text (the callback in guess mode isn't data, so it's left out).
-  const overlayKey = JSON.stringify(view.mode === "guess" ? { mode: view.mode, guess: view.guess } : view);
+  // Your picture is part of it: a new picture redraws your pins.
+  const overlayKey = JSON.stringify({ shown: view.mode === "guess" ? { mode: view.mode, guess: view.guess } : view, avatar: yourAvatar });
 
   // Redraw pins and lines, and move the camera, whenever what we show changes.
   useEffect(() => {
@@ -344,7 +351,11 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
     const libs = libsRef.current;
     if (!ready || !map || !libs || error) return;
 
-    const shown = JSON.parse(overlayKey) as Exclude<GameMapView, { mode: "guess" }> | { mode: "guess"; guess: Coordinates | null };
+    const { shown, avatar } = JSON.parse(overlayKey) as {
+      shown: Exclude<GameMapView, { mode: "guess" }> | { mode: "guess"; guess: Coordinates | null };
+      avatar: AvatarRef | null;
+    };
+    const yourPin = guessPinSvg(avatar);
     const previousMode = previousModeRef.current;
     previousModeRef.current = shown.mode;
 
@@ -363,33 +374,42 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
       const marker = new libs.AdvancedMarkerElement({ map, position, content: pinElement(svg, opacity, drop), title, zIndex });
       overlaysRef.current.push({ remove: () => (marker.map = null) });
     };
-    // A thin solid line from the guess to the answer: a wider white line underneath gives it an edge.
+    // A dashed line from the guess to the answer: an invisible line decorated with short, bold repeated dashes.
     const addLine = (from: Coordinates, to: Coordinates, opacity = 1) => {
-      for (const stroke of [
-        { strokeColor: LINE_EDGE_COLOR, strokeWeight: 4, strokeOpacity: 0.8 * opacity, zIndex: 0 },
-        { strokeColor: LINE_COLOR, strokeWeight: 2, strokeOpacity: 0.9 * opacity, zIndex: 1 },
-      ]) {
-        const line = new libs.Polyline({ map, path: [from, to], clickable: false, ...stroke });
-        overlaysRef.current.push({ remove: () => line.setMap(null) });
-      }
+      const line = new libs.Polyline({
+        map,
+        path: [from, to],
+        strokeOpacity: 0,
+        clickable: false,
+        icons: [
+          {
+            icon: { path: "M 0,-1 0,1", strokeOpacity: 0.95 * opacity, strokeColor: LINE_COLOR, strokeWeight: 3.5, scale: 4.5 },
+            offset: "0",
+            repeat: "16px",
+          },
+        ],
+      });
+      overlaysRef.current.push({ remove: () => line.setMap(null) });
     };
 
     map.setOptions({ draggableCursor: shown.mode === "guess" ? "crosshair" : null });
+    // How to zoom so every pin shows (results, summary, party); none while guessing.
+    let fit: (() => void) | null = null;
 
     if (shown.mode === "guess") {
       // A new round starts from the whole world again.
       if (previousMode !== "guess") map.moveCamera(WORLD_VIEW);
       // Every click places a fresh pin, so it drops in each time.
-      if (shown.guess) addPin(shown.guess, GUESS_PIN_SVG, "Your guess", 1, 1, true);
+      if (shown.guess) addPin(shown.guess, yourPin, "Your guess", 1, 1, true);
     }
 
     if (shown.mode === "result") {
       addLine(shown.guess, shown.answer);
-      addPin(shown.guess, GUESS_PIN_SVG, "Your guess", 1);
+      addPin(shown.guess, yourPin, "Your guess", 1);
       // The flag drops onto the real location as the result appears.
       addPin(shown.answer, ANSWER_PIN_SVG, "The real location", 2, 1, true);
       // Extra room at the top (top bar) and bottom (result card) so no pin hides behind them.
-      fitPoints(map, libs, [shown.guess, shown.answer], { top: 110, bottom: 340, left: 60, right: 60 }, 8);
+      fit = () => fitPoints(map, libs, [shown.guess, shown.answer], { top: 110, bottom: 340, left: 60, right: 60 }, 8);
     }
 
     if (shown.mode === "summary") {
@@ -402,13 +422,14 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
         addPin(round.answer, numberedAnswerPinSvg(round.roundNumber), `Round ${round.roundNumber}: the real location`, 2, opacity);
       }
       const visible = focusedRound === null ? rounds : rounds.filter((round) => round.roundNumber === focusedRound);
-      fitPoints(
-        map,
-        libs,
-        visible.flatMap((round) => [round.guess, round.answer]),
-        { top: 90, bottom: 40, left: 40, right: 40 },
-        focusedRound === null ? 5 : 8,
-      );
+      fit = () =>
+        fitPoints(
+          map,
+          libs,
+          visible.flatMap((round) => [round.guess, round.answer]),
+          { top: 90, bottom: 40, left: 40, right: 40 },
+          focusedRound === null ? 5 : 8,
+        );
     }
 
     if (shown.mode === "party") {
@@ -417,19 +438,27 @@ export function GoogleGameMap({ view, className = "" }: { view: GameMapView; cla
         // property — never into HTML, since players type their own names.)
         for (const guess of round.guesses) {
           addLine(guess, round.answer, 0.8);
-          addPin(guess, playerPinSvg(guess.color, guess.name, guess.playerId), `${guess.name}`, 1);
+          addPin(guess, playerPinSvg(guess.color, guess.name, guess.playerId, guess.avatar ?? null), `${guess.name}`, 1);
         }
         const answerPin = shown.rounds.length > 1 ? numberedAnswerPinSvg(round.roundNumber) : ANSWER_PIN_SVG;
         addPin(round.answer, answerPin, `Round ${round.roundNumber}: the real location`, 2);
       }
-      fitPoints(
-        map,
-        libs,
-        shown.rounds.flatMap((round) => [round.answer, ...round.guesses]),
-        shown.fitPadding ?? { top: 90, bottom: 50, left: 50, right: 50 },
-        shown.rounds.length > 1 ? 5 : 8,
-      );
+      fit = () =>
+        fitPoints(
+          map,
+          libs,
+          shown.rounds.flatMap((round) => [round.answer, ...round.guesses]),
+          shown.fitPadding ?? { top: 90, bottom: 50, left: 50, right: 50 },
+          shown.rounds.length > 1 ? 5 : 8,
+        );
     }
+
+    // Zoom to the pins only once the map's box has its FINAL size. When a guess is sent, the small corner map
+    // becomes the full-screen result map in the same moment, but Google measures its box a little later — fitting
+    // right away fitted the pins into the OLD small box and left them off screen. So: fit two frames from now, and
+    // again whenever the box changes size while pins are shown (the resize watcher above calls fitRef).
+    fitRef.current = fit;
+    if (fit) requestAnimationFrame(() => requestAnimationFrame(() => fitRef.current?.()));
   }, [ready, overlayKey, error]);
 
   return (

@@ -135,6 +135,7 @@ export function PartyGame({ view, send, onLeave, clockOffset, error, online, sta
       playerId: guess.playerId,
       name: players.get(guess.playerId)?.name ?? "?",
       color: players.get(guess.playerId)?.color ?? "#64748b",
+      avatar: players.get(guess.playerId)?.avatar ?? null,
     })),
   });
 
@@ -185,7 +186,7 @@ export function PartyGame({ view, send, onLeave, clockOffset, error, online, sta
       )}
 
       <section ref={mapBoxRef} aria-label={view.phase === "round" ? "Guess map: click to place your pin" : "Map"} className={`absolute overflow-hidden ${mapBox}`}>
-        <GoogleGameMap view={mapView} />
+        <GoogleGameMap view={mapView} yourAvatar={players.get(view.you)?.avatar ?? null} />
         {view.phase === "round" && (
           <GuessMapControls
             size={mapSize}

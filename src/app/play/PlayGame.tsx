@@ -11,6 +11,7 @@ import type { Coordinates } from "@/types/geo";
 import logo from "../../../public/WhereOn Earth 3D Logo.png";
 import worldMap from "../../../public/Vibrant Cartoon World Map Ocean Background.png";
 import type { GameMap } from "@/lib/maps/catalog";
+import type { AvatarRef } from "@/lib/avatars/mascots";
 import { ExitGameButton } from "./ExitGameButton";
 import { MapSwitcher, type CountryChoice } from "./MapSwitcher";
 import { GameSummary } from "./GameSummary";
@@ -54,9 +55,11 @@ type PlayGameProps = {
   map: GameMap;
   // Country maps the player can switch to (built on the server from the location pool).
   countryMaps: CountryChoice[];
+  // Your picture (mascot / upload), shown in your guess pin; null for guests and players without one.
+  avatar: AvatarRef | null;
 };
 
-export function PlayGame({ map, countryMaps }: PlayGameProps) {
+export function PlayGame({ map, countryMaps, avatar }: PlayGameProps) {
   const [game, setGame] = useState<PublicGame | null>(null);
   const [guess, setGuess] = useState<Coordinates | null>(null);
   // The round just scored. While set, the screen shows the result instead of the next panorama.
@@ -238,7 +241,7 @@ export function PlayGame({ map, countryMaps }: PlayGameProps) {
       >
         {/* The map fills its box; its controls float over it. */}
         <div className="relative min-h-0 flex-1">
-          <GoogleGameMap view={mapView} />
+          <GoogleGameMap view={mapView} yourAvatar={avatar} />
           {mapView.mode === "guess" && (
             <GuessMapControls
               size={mapSize}

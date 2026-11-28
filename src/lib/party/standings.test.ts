@@ -6,6 +6,7 @@ const player = (id: string, score: number): PartyPlayer => ({
   id,
   name: id[0].toUpperCase() + id.slice(1),
   color: "#2563eb",
+  avatar: null,
   score,
   connected: true,
   guessed: false,

@@ -621,3 +621,30 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
   carry no user ids, tokens or IPs, and other players' guesses only after the round; ticket = HMAC-SHA256,
   constant-time compare, 5-minute expiry; all inputs validated with zod; the only `innerHTML` takes sanitised input.
 - **Status:** Accepted (2026-11-29).
+
+## D-037 — Player pictures: three mascots or an upload; pictures in the map pins; bigger pins, short flag, dashed line
+- **Context:** owner requests (2026-11-29): an avatar picker like other geography games (reference only — our own art),
+  pictures on the map pins with per-player colours, a profile that doesn't scroll, "Edit profile", bigger pins, a
+  shorter flag and a dashed guess → answer line like the owner's reference image.
+- **Mascots** (`src/lib/avatars/mascots.ts`): three ORIGINAL characters drawn as SVG text — Globo (globe), Pinny (map pin),
+  Compy (compass). No ids inside, so many copies can share a page. `AvatarRef` = a mascot id or an uploaded image URL.
+- **Uploads:** the browser centre-crops and shrinks the picture to 128 × 128 and encodes WebP (JPEG fallback) under
+  40 KB (`src/components/avatar/resizeImage.ts`). The SERVER re-checks: data URL of PNG/JPEG/WebP only, ≤ 40 KB, and the
+  first bytes must really be that type (`src/lib/avatars/avatarImage.ts`, tested). SVG uploads are refused (scripts).
+  Stored in our own `PlayerAvatar` collection (userId unique; mascot or image bytes), NOT Better Auth's `image` field,
+  which any player can set to anything through update-user. `PUT /api/me/avatar` (signed in, Zod), `GET /api/me/avatar`,
+  `GET /api/avatars/<userId>?v=<updatedAt>` serves the bytes with `nosniff`, `Content-Security-Policy: default-src 'none'`
+  and a long cache (the `?v=` changes with the picture).
+- **When it's chosen:** every sign-in (email form, Google returning, Google new → after choosing a username) passes
+  `/choose-avatar?next=…`, which only shows the picker when the player has no picture yet (Skip keeps the letter).
+  `/profile` has "Edit profile" (centred popup: username + picture). The top bar and profile show the picture.
+- **On the map:** pins are drawn on a 40×54 grid at full size (was 34×50 at 80 %). A player's pin shows their picture in a
+  white ring in the head; the pin COLOUR tells players apart (two players with the same mascot still differ). Without a
+  picture: a white hole (single player), the initial (party guests), the round number (summary). Party and duel servers
+  look the picture up when a signed-in player joins and send it in the player list. The real location is a SHORT flag
+  (pole 27 units, bigger cloth). The guess → answer line is bold purple dashes (`#5b21b6`).
+- **Also:** result maps zoom to the pins two frames after the map box reaches its final size, and again on resize
+  (before, the pins could end up off screen when the small guess map became the full-screen result map).
+  `/profile` fits the screen from tablet size up; "Recent games" scrolls inside its own box with a sticky header.
+- **Tests:** `src/lib/avatars/avatarImage.test.ts`, `src/lib/map/pinSvg.test.ts` (198 tests in total).
+- **Status:** Accepted (2026-11-29).

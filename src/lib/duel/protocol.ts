@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AvatarRef } from "@/lib/avatars/mascots";
 import type { Coordinates } from "@/types/geo";
 import { DUEL_MODES, type Damage, type DuelMode, type Team } from "./rules";
 
@@ -40,6 +41,7 @@ export type DuelPhase = "lobby" | "intro" | "round" | "results" | "final";
 export type DuelPlayer = {
   id: string;
   name: string;
+  avatar: AvatarRef | null; // their mascot / uploaded picture, shown in their map pin (D-037)
   team: Team;
   rating: number | null; // ranked duels only
   signedIn: boolean;

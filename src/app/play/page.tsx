@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { DEFAULT_MAP_ID, findMap } from "@/lib/maps/catalog";
+import { getAvatar } from "@/server/services/avatarService";
 import { listCountryMaps, resolveMap } from "@/server/services/mapService";
+import { getSignedInUser } from "@/server/session";
 import { PlayGame } from "./PlayGame";
 
 export const metadata: Metadata = {
@@ -18,16 +20,19 @@ async function GameOnMap({ searchParams }: PageProps) {
   // Reads the database (country maps), so it must run per request, never while prerendering.
   await connection();
   const { map: requested } = await searchParams;
-  const [resolved, countryMaps] = await Promise.all([
+  const [resolved, countryMaps, user] = await Promise.all([
     requested ? resolveMap(requested) : null,
     listCountryMaps(),
+    getSignedInUser(),
   ]);
+  // Your picture goes in your guess pin (D-037); guests keep the plain pin.
+  const avatar = user ? await getAvatar(user.id) : null;
   const map = resolved ?? findMap(DEFAULT_MAP_ID)!;
 
   // Only what the map picker needs crosses to the browser.
   const countries = countryMaps.map(({ id, name, countryCode }) => ({ id, name, countryCode }));
   // `key`: a different map = a brand-new PlayGame, which starts a new game on that map.
-  return <PlayGame key={map.id} map={map} countryMaps={countries} />;
+  return <PlayGame key={map.id} map={map} countryMaps={countries} avatar={avatar} />;
 }
 
 // /play?map=europe or /play?map=fr — the game screen. The interactive part lives in a client component.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AvatarRef } from "@/lib/avatars/mascots";
 
 // The messages the browser and the party server send each other over the WebSocket connection.
 // Shared by both sides, so they always agree. The server checks EVERY incoming message with these
@@ -73,6 +74,7 @@ export type PartyPlayer = {
   id: string;
   name: string;
   color: string; // each player's pin colour
+  avatar: AvatarRef | null; // signed-in players' mascot / picture, shown in their pin (D-037); guests: null
   score: number; // total so far
   connected: boolean;
   guessed: boolean; // in the current round

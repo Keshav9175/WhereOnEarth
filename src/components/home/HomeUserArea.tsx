@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { PlayerPicture } from "@/components/avatar/PlayerPicture";
 import { PRIMARY_FILL } from "@/components/formStyles";
+import { getAvatar } from "@/server/services/avatarService";
 import { CHOOSE_USERNAME_URL } from "@/lib/username";
 import { getPlayerStats } from "@/server/services/playerService";
 import { getSignedInUser } from "@/server/session";
@@ -29,8 +31,7 @@ export async function HomeUserArea() {
     );
   }
 
-  const stats = await getPlayerStats(user.id);
-  const initial = user.name.trim().charAt(0).toUpperCase() || "?";
+  const [stats, avatar] = await Promise.all([getPlayerStats(user.id), getAvatar(user.id)]);
 
   return (
     <div className="flex items-center gap-3">
@@ -48,12 +49,7 @@ export async function HomeUserArea() {
         title="Your profile"
         className="flex items-center gap-3 rounded-full pr-3 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-amber-300"
       >
-        <span
-          aria-hidden="true"
-          className="grid size-12 place-items-center rounded-full bg-gradient-to-br from-sky-400 to-blue-700 text-xl font-bold text-white ring-2 ring-sky-300/70"
-        >
-          {initial}
-        </span>
+        <PlayerPicture avatar={avatar} name={user.name} className="size-12 text-xl" />
         <span className="flex flex-col leading-tight">
           <span className="font-bold text-white">{user.name}</span>
           <span className="text-sm text-white/70">

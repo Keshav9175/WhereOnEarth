@@ -37,3 +37,7 @@ export function publicUsername(user: { username?: string | null; displayUsername
 
 // Where players without a username pick one; afterwards they go on to `next` (see safeNextPath).
 export const CHOOSE_USERNAME_URL = "/choose-username";
+
+// Every sign-in passes through the mascot picker (D-037): it only shows when the player has no picture yet,
+// otherwise it goes straight on to `next`.
+export const afterSignIn = (next: string) => `/choose-avatar?next=${encodeURIComponent(next)}`;

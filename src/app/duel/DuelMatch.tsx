@@ -29,6 +29,7 @@ function toMapRound(view: DuelView, result: DuelRoundResult): PartyMapRound {
         playerId: guess.playerId,
         name: player ? displayName(view, player) : "?",
         color: playerColor(view, guess.playerId),
+        avatar: player?.avatar ?? null,
       };
     }),
   };
@@ -105,7 +106,7 @@ export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, error
         className={`absolute flex flex-col overflow-hidden ${mapBox}`}
       >
         <div className="relative min-h-0 flex-1">
-          <GoogleGameMap view={mapView} />
+          <GoogleGameMap view={mapView} yourAvatar={view.players.find((player) => player.id === view.you)?.avatar ?? null} />
           {view.phase === "round" && (
             <GuessMapControls size={mapSize} mobileExpanded={mobileMapExpanded} onToggleMobile={() => setMobileMapExpanded((open) => !open)} />
           )}

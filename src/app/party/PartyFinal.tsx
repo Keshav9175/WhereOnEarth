@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { LoaderCircle, LogOut, RotateCcw, WifiOff } from "lucide-react";
 import { MAX_SCORE } from "@/lib/game/scoring";
-import { PIN_BADGE, PIN_BODY_PATH } from "@/lib/map/pinSvg";
+import { PIN_BADGE, PIN_BODY_PATH, PIN_VIEWBOX } from "@/lib/map/pinSvg";
 import type { ClientMessage, PartyView } from "@/lib/party/protocol";
 import { finalHeadline, playerRecords, rankPlayers, type PlayerRecord } from "@/lib/party/standings";
 import { PRIMARY_BUTTON, QUIET_BUTTON } from "../play/gameStyles";
@@ -21,7 +21,7 @@ function recordLine(record: PlayerRecord | undefined) {
 // The same pin the player has on the map (pinSvg.ts), so this list doubles as the map's legend.
 function PlayerPin({ color, name, className = "h-8" }: { color: string; name: string; className?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 34 50" className={`w-auto shrink-0 overflow-visible ${className}`}>
+    <svg aria-hidden="true" viewBox={PIN_VIEWBOX} className={`w-auto shrink-0 overflow-visible ${className}`}>
       <path d={PIN_BODY_PATH} fill={color} />
       <circle cx={PIN_BADGE.x} cy={PIN_BADGE.y} r={PIN_BADGE.r} fill="white" />
       <text
@@ -29,7 +29,7 @@ function PlayerPin({ color, name, className = "h-8" }: { color: string; name: st
         y={PIN_BADGE.y}
         textAnchor="middle"
         dominantBaseline="central"
-        fontSize={11}
+        fontSize={14}
         fontWeight={800}
         fill={color}
       >

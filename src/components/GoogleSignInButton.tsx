@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { signIn } from "@/lib/auth-client";
 import { FIRST_GAME_URL } from "@/lib/maps/catalog";
-import { CHOOSE_USERNAME_URL } from "@/lib/username";
+import { afterSignIn, CHOOSE_USERNAME_URL } from "@/lib/username";
 import { ERROR_TEXT } from "./formStyles";
 
 type GoogleSignInButtonProps = {
@@ -23,8 +23,9 @@ export function GoogleSignInButton({ callbackURL = "/" }: GoogleSignInButtonProp
     try {
       const result = await signIn.social({
         provider: "google",
-        callbackURL,
-        newUserCallbackURL: `${CHOOSE_USERNAME_URL}?next=${encodeURIComponent(FIRST_GAME_URL)}`,
+        // Both go through the mascot picker (it only shows when the player has no picture yet, D-037).
+        callbackURL: afterSignIn(callbackURL),
+        newUserCallbackURL: `${CHOOSE_USERNAME_URL}?next=${encodeURIComponent(afterSignIn(FIRST_GAME_URL))}`,
       });
       if (result.error) {
         setError(result.error.message ?? "Could not start Google sign-in.");

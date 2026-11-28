@@ -8,6 +8,8 @@ import { duelClientMessageSchema, SIGN_IN_TO_DUEL, type DuelClientMessage, type 
 import { MAX_ROUNDS, START_RATING, TEAM_SIZE, type DuelMode, type Team } from "@/lib/duel/rules";
 import { DEFAULT_MAP_ID, findMap } from "@/lib/maps/catalog";
 import { readTicket, type TicketPlayer } from "@/lib/party/ticket";
+import type { AvatarRef } from "@/lib/avatars/mascots";
+import { getAvatar } from "@/server/services/avatarService";
 import { applyDuelResult, getDuelRating } from "@/server/services/duelRatingService";
 import { pickGameLocations } from "@/server/services/gameService";
 
@@ -31,6 +33,7 @@ type Search = {
   mode: DuelMode;
   ranked: boolean;
   name: string;
+  avatar: AvatarRef | null; // their picture, shown in their map pin (D-037)
   userId: string | null;
   rating: number;
   since: number;
@@ -229,6 +232,7 @@ async function startMatchedDuel(searches: Search[], teams: Record<string, Team>,
       id,
       token,
       name: search.name,
+      avatar: search.avatar,
       userId: search.userId,
       rating: ranked ? search.rating : null,
       team: teams[search.key],
@@ -272,7 +276,10 @@ async function handle(connection: Connection, message: DuelClientMessage) {
           send(other.connection, { type: "closed", message: "You started searching in another tab." });
         }
       }
-      const rating = message.ranked ? await getDuelRating(user.id, message.mode) : START_RATING;
+      const [rating, avatar] = await Promise.all([
+        message.ranked ? getDuelRating(user.id, message.mode) : START_RATING,
+        getAvatar(user.id),
+      ]);
       if (connection.socket.readyState !== connection.socket.OPEN) return; // left while we looked the rating up
       const search: Search = {
         key: connection.key,
@@ -280,6 +287,7 @@ async function handle(connection: Connection, message: DuelClientMessage) {
         mode: message.mode,
         ranked: message.ranked,
         name: accountName(user),
+        avatar,
         userId: user.id,
         rating,
         since: Date.now(),
@@ -296,6 +304,7 @@ async function handle(connection: Connection, message: DuelClientMessage) {
     case "join": {
       const user = requireAccount(message.ticket);
       leaveQueue(connection);
+      const avatar = await getAvatar(user.id);
       let target: Duel | undefined;
       if (message.type === "join") {
         target = duels.get(privateCodes.get(message.code) ?? "");
@@ -305,7 +314,7 @@ async function handle(connection: Connection, message: DuelClientMessage) {
       const id = randomUUID();
       const token = randomBytes(24).toString("base64url");
       try {
-        joining.room.addPlayer({ id, token, name: accountName(user), userId: user.id });
+        joining.room.addPlayer({ id, token, name: accountName(user), userId: user.id, avatar });
       } catch (error) {
         if (!target) closeDuel(joining);
         throw error;

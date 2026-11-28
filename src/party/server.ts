@@ -5,6 +5,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { clientMessageSchema, type ClientMessage, type ServerMessage } from "@/lib/party/protocol";
 import { PartyError, PartyRoom } from "@/lib/party/room";
 import { readTicket } from "@/lib/party/ticket";
+import { getAvatar } from "@/server/services/avatarService";
 import { pickGameLocations } from "@/server/services/gameService";
 import { resolveMap } from "@/server/services/mapService";
 import { handleDuelUpgrade } from "./duelServer";
@@ -171,7 +172,9 @@ async function handle(connection: Connection, message: ClientMessage) {
       // Signed-in players appear under their account name; guests under the name they typed.
       // (An account with a blank name falls back to the typed one, so nobody appears nameless.)
       const name = user?.name.trim().slice(0, 20) || message.name;
-      joining.room.addPlayer({ id, token, name, userId: user?.id ?? null, now: Date.now() });
+      // Signed-in players' picture goes in their map pin (D-037); guests show their initial.
+      const avatar = user ? await getAvatar(user.id) : null;
+      joining.room.addPlayer({ id, token, name, userId: user?.id ?? null, avatar, now: Date.now() });
       if (!target) parties.set(joining.room.code, joining);
       seat(connection, joining, id, token);
       maybeScheduleClose(joining.room.code);

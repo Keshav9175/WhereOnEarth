@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { signIn, VERIFIED_CALLBACK_URL } from "@/lib/auth-client";
 import { safeNextPath } from "@/lib/safeNextPath";
+import { afterSignIn } from "@/lib/username";
 import { ERROR_TEXT, HINT_TEXT, INPUT, LABEL, PRIMARY_BUTTON, TEXT_LINK } from "@/components/formStyles";
 
 export function SignInForm() {
@@ -44,8 +45,9 @@ export function SignInForm() {
         return;
       }
 
-      // Signing in lands on the home screen (or back where the player came from, e.g. a party).
-      router.push(next);
+      // Signing in lands on the home screen (or back where the player came from, e.g. a party) — via the
+      // mascot picker, which only shows when the player has no picture yet.
+      router.push(afterSignIn(next));
       router.refresh();
     } catch {
       setError("Could not reach the server. Please try again.");
