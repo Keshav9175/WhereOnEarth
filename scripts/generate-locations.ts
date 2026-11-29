@@ -37,9 +37,23 @@ const MIN_MISSES_BEFORE_GIVING_UP = 150;
 const MAX_MISSES_BEFORE_GIVING_UP = 3000;
 const MISSES_PER_TARGET = 25;
 // Google sometimes fails on one particular spot every time, even after retries: that spot is skipped.
-// But this many failures in a row means Google itself is down, so the script stops.
+// This many failures in a row means Google (or our internet connection) is down: every worker waits
+// OUTAGE_PAUSE_MS and tries again. Only after MAX_OUTAGE_PAUSES pauses in a row with no answer in between
+// (about a quarter of an hour) does the script stop. (A one-minute network drop used to end a 5-hour run.)
 const MAX_FAILURES_IN_A_ROW = 20;
+const OUTAGE_PAUSE_MS = 60_000;
+const MAX_OUTAGE_PAUSES = 15;
 let failuresInARow = 0;
+let outagePausesInARow = 0;
+let pausedUntil = 0;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Why a check failed, for the log: Google's status, or the network error behind "fetch failed" (ECONNRESET…).
+function describeFailure(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = error.cause as { code?: string; message?: string } | undefined;
+  return cause ? `${error.message}: ${cause.code ?? cause.message ?? "unknown"}` : error.message;
+}
 
 type CountryResult = { saved: Coordinates[]; checks: number };
 
@@ -74,22 +88,39 @@ async function collectForCountry(
     return saving;
   };
 
+  // Set when this country fails for good, so the OTHER workers stop too. (Before, they kept running unseen after
+  // the script had reported the failure, still asking Google and holding the process open.)
+  let failed = false;
+
   // One "worker" keeps asking Google until the country is full or we give up.
   // Several run at once (Promise.all below) so the script isn't waiting on one reply at a time.
   async function worker() {
-    while (saved.length < target && missesInARow < giveUpAfterMisses) {
+    while (!failed && saved.length < target && missesInARow < giveUpAfterMisses) {
+      if (Date.now() < pausedUntil) await sleep(pausedUntil - Date.now());
       checks++;
       const point = randomPointInCountry(country);
       let result: MetadataResult;
       try {
         result = await findPanorama(point, SEARCH_RADIUS_METERS, apiKey);
         failuresInARow = 0;
+        outagePausesInARow = 0;
       } catch (error) {
-        if (!isTemporaryMetadataError(error) || ++failuresInARow >= MAX_FAILURES_IN_A_ROW) {
-          throw new Error(`${country.code}: ${error instanceof Error ? error.message : error}`);
+        const reason = describeFailure(error);
+        if (!isTemporaryMetadataError(error)) {
+          failed = true;
+          throw new Error(`${country.code}: ${reason}`);
         }
-        console.warn(`  ${country.code}: Google could not answer for ${point.lat.toFixed(4)},${point.lng.toFixed(4)} — skipped`);
+        console.warn(`  ${country.code}: Google could not answer for ${point.lat.toFixed(4)},${point.lng.toFixed(4)} (${reason}) — skipped`);
         missesInARow++;
+        if (++failuresInARow >= MAX_FAILURES_IN_A_ROW && Date.now() >= pausedUntil) {
+          if (++outagePausesInARow > MAX_OUTAGE_PAUSES) {
+            failed = true;
+            throw new Error(`${country.code}: Google hasn't answered for about ${MAX_OUTAGE_PAUSES} minutes (${reason})`);
+          }
+          console.warn(`  Google isn't answering — every check waits a minute, then tries again (${outagePausesInARow}/${MAX_OUTAGE_PAUSES})`);
+          failuresInARow = 0;
+          pausedUntil = Date.now() + OUTAGE_PAUSE_MS;
+        }
         continue;
       }
 
