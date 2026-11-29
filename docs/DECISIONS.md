@@ -724,3 +724,21 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
   after you pressed it) and "Play again with …" next to "Find another duel" (a new teammate) and Home; the search
   screen says "With your teammate …". The website and the party server must be deployed together (new message).
 - **Status:** Accepted (2026-11-29).
+
+## D-041 — A much bigger location pool (≈ 10×), and queries that stay fast at that size
+- **Context:** owner request (2026-11-29): the pool had 48,711 locations in 147 countries; "load all the locations
+  that we can load". Measured: the whole database used 11.5 MB of the Atlas free tier's 512 MB (a HARD cap, data +
+  indexes; writes fail beyond it), ≈ 225 bytes per location with indexes. Google's Street View metadata checks are
+  free and use no quota (only image loads are billed) — re-checked in Google's docs on 2026-11-29.
+- **Decision:** grow the pool with `npm run generate:locations -- --total 600000 --parallel 32` (≈ 72 % of a total is
+  aimed at countries that have coverage; the rest finds nothing). Expected ≈ 350–450k locations ≈ 80–100 MB, keeping
+  most of the 512 MB free for games and players (a full database would stop new games). The 89 country shapes with no
+  locations get a fresh search too.
+- **Generator changes (for runs this big):** give up on a country after at most 3,000 misses in a row (before: up to
+  25 × its target — hundreds of thousands of wasted checks for a country without coverage, like China);
+  `--parallel N` (default 8; 24 measured at ≈ 200 checks/s with no rate limiting); saved every 500 finds instead of
+  once per country; Google's OVER_QUERY_LIMIT is waited out and retried instead of stopping the run.
+- **App changes:** the per-country counts (`/play`, `/maps`) read every location, so `mapService` keeps them for
+  10 minutes per server process. World games and duels put `$sample` first (MongoDB then jumps to random documents
+  instead of reading the whole collection); country / continent / tag maps keep the indexed `$match` first.
+- **Status:** Accepted (2026-11-29).

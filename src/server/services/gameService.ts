@@ -47,6 +47,15 @@ function sampleLocations(map: GameMap, excludeIds: Types.ObjectId[]) {
       : map.continent
         ? { continent: map.continent }
         : {};
+  // World (also every duel): $sample FIRST lets MongoDB jump straight to random locations; with a $match in front
+  // it reads every location to choose from, which gets slow as the pool grows. A few extra candidates make up for
+  // the recently seen ones filtered out afterwards (a few hundred out of a pool of tens of thousands).
+  if (Object.keys(onMap).length === 0) {
+    return LocationModel.aggregate<SampledLocation>([
+      { $sample: { size: CANDIDATES * 2 } },
+      { $match: { _id: { $nin: excludeIds } } },
+    ]);
+  }
   return LocationModel.aggregate<SampledLocation>([
     { $match: { ...onMap, _id: { $nin: excludeIds } } },
     { $sample: { size: CANDIDATES } },

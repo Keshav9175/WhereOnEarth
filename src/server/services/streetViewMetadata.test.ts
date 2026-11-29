@@ -26,8 +26,10 @@ describe("parseMetadata", () => {
     expect(() => parseMetadata({ nope: true })).toThrow();
   });
 
-  it("marks UNKNOWN_ERROR as temporary", () => {
+  it("marks UNKNOWN_ERROR and OVER_QUERY_LIMIT as temporary", () => {
     expect(() => parseMetadata({ status: "UNKNOWN_ERROR" })).toThrow(TemporaryMetadataError);
+    // Asking too fast (big runs check many spots at once): wait and ask again, don't stop the whole run.
+    expect(() => parseMetadata({ status: "OVER_QUERY_LIMIT" })).toThrow(TemporaryMetadataError);
   });
 });
 

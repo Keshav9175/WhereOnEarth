@@ -34,12 +34,13 @@ export function parseMetadata(body: unknown): MetadataResult {
   if (reply.status === "ZERO_RESULTS" || reply.status === "NOT_FOUND") return { found: false };
 
   // Google's docs: UNKNOWN_ERROR is a server error, and the request "may succeed if you try again".
-  if (reply.status === "UNKNOWN_ERROR") {
-    throw new TemporaryMetadataError("Street View metadata: UNKNOWN_ERROR");
+  // OVER_QUERY_LIMIT: we asked too fast (a big run checks many spots at once) — waiting and asking again works.
+  if (reply.status === "UNKNOWN_ERROR" || reply.status === "OVER_QUERY_LIMIT") {
+    throw new TemporaryMetadataError(`Street View metadata: ${reply.status}`);
   }
 
   if (reply.status !== "OK") {
-    // REQUEST_DENIED (bad key / API not enabled), OVER_QUERY_LIMIT, INVALID_REQUEST…
+    // REQUEST_DENIED (bad key / API not enabled), INVALID_REQUEST…
     // These are setup problems, not "no coverage", so stop loudly instead of skipping.
     throw new Error(`Street View metadata: ${reply.status} ${reply.error_message ?? ""}`.trim());
   }

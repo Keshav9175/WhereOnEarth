@@ -30,17 +30,33 @@ type CountryRow = {
   count: number;
 };
 
-async function countryRows(): Promise<CountryRow[]> {
-  await connectToDatabase();
-  return LocationModel.aggregate<CountryRow>([
-    {
-      $group: {
-        _id: { continent: "$continent", code: "$countryCode", name: "$country", tags: "$tags" },
-        count: { $sum: 1 },
+// Counting the locations per country reads EVERY location, and the counts only change when the generator script
+// adds some. So the answer is kept for COUNTS_TTL_MS (in this server process) instead of being worked out again on
+// every /play and /maps page load — which got slower and slower as the pool grew.
+const COUNTS_TTL_MS = 10 * 60_000;
+let cachedRows: { rows: Promise<CountryRow[]>; at: number } | null = null;
+
+function countryRows(): Promise<CountryRow[]> {
+  if (cachedRows && Date.now() - cachedRows.at < COUNTS_TTL_MS) return cachedRows.rows;
+  const rows = (async () => {
+    await connectToDatabase();
+    return LocationModel.aggregate<CountryRow>([
+      {
+        $group: {
+          _id: { continent: "$continent", code: "$countryCode", name: "$country", tags: "$tags" },
+          count: { $sum: 1 },
+        },
       },
-    },
-    { $sort: { count: -1 } },
-  ]);
+      { $sort: { count: -1 } },
+    ]);
+  })();
+  const entry = { rows, at: Date.now() };
+  cachedRows = entry;
+  // A failed count (database unreachable) isn't kept: the next page load tries again.
+  rows.catch(() => {
+    if (cachedRows === entry) cachedRows = null;
+  });
+  return rows;
 }
 
 // Adds up rows per country (a country can appear in several rows: its tagged and ordinary locations).

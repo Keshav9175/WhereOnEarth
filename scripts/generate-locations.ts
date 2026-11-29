@@ -18,17 +18,23 @@ import { loadContinentByCode, loadCountries } from "./countryBorders";
 //   npm run generate:locations -- --total 500         → a smaller run
 //   npm run generate:locations -- --countries IN,FR   → only these countries
 //   npm run generate:locations -- --dry-run           → check everything but save nothing
+//   npm run generate:locations -- --parallel 32       → ask Google about 32 spots at a time (default 8)
 //
-// Safe to run again: new locations are never closer than MIN_SPACING_KM to existing ones.
+// Safe to run again: new locations are never closer than MIN_SPACING_KM to existing ones. Each run ADDS
+// locations (up to --total more), and they're saved every SAVE_EVERY, so stopping half-way keeps what it found.
 
 const SEARCH_RADIUS_METERS = 1000; // look for a panorama up to 1 km from the random point
 const MIN_SPACING_KM = 1; // no two locations closer than this
 const MIN_PER_COUNTRY = 3; // small countries still appear
-const PARALLEL_CHECKS = 8; // how many questions we ask Google at the same time
+const DEFAULT_PARALLEL_CHECKS = 8; // how many questions we ask Google at the same time
+const SAVE_EVERY = 500; // save a big country's finds in batches (a big run spends an hour on Russia)
 // A country with no Street View would otherwise be checked forever, so we give up after this many
 // misses in a row. Big countries with coverage only along a few roads (Egypt: the Nile) miss most
-// of the time, so they get longer: MISSES_PER_TARGET per location wanted, but never below the minimum.
+// of the time, so they get longer: MISSES_PER_TARGET per location wanted, but never below the minimum —
+// and never above the maximum: on a big run a country WITHOUT coverage (China) would otherwise be
+// checked hundreds of thousands of times before giving up. 3,000 misses in a row means it has nothing left.
 const MIN_MISSES_BEFORE_GIVING_UP = 150;
+const MAX_MISSES_BEFORE_GIVING_UP = 3000;
 const MISSES_PER_TARGET = 25;
 // Google sometimes fails on one particular spot every time, even after retries: that spot is skipped.
 // But this many failures in a row means Google itself is down, so the script stops.
@@ -43,11 +49,30 @@ async function collectForCountry(
   allCountries: Country[],
   spacing: SpacingGrid,
   apiKey: string,
+  parallel: number,
+  save: (batch: Coordinates[]) => Promise<void>,
 ): Promise<CountryResult> {
   const saved: Coordinates[] = [];
   let checks = 0;
   let missesInARow = 0;
-  const giveUpAfterMisses = Math.max(MIN_MISSES_BEFORE_GIVING_UP, target * MISSES_PER_TARGET);
+  const giveUpAfterMisses = Math.min(
+    MAX_MISSES_BEFORE_GIVING_UP,
+    Math.max(MIN_MISSES_BEFORE_GIVING_UP, target * MISSES_PER_TARGET),
+  );
+
+  // Finds not saved yet. Saving is chained, so batches from different workers never overlap.
+  const unsaved: Coordinates[] = [];
+  let saving = Promise.resolve();
+  const flush = () => {
+    const batch = unsaved.splice(0);
+    if (batch.length > 0) {
+      saving = saving.then(async () => {
+        await save(batch);
+        if (target > SAVE_EVERY) console.log(`  ${country.code}: ${saved.length}/${target} so far (${checks} checks)`);
+      });
+    }
+    return saving;
+  };
 
   // One "worker" keeps asking Google until the country is full or we give up.
   // Several run at once (Promise.all below) so the script isn't waiting on one reply at a time.
@@ -85,10 +110,13 @@ async function collectForCountry(
       missesInARow = 0;
       spacing.add(result.location);
       saved.push(result.location);
+      unsaved.push(result.location);
+      if (unsaved.length >= SAVE_EVERY) await flush();
     }
   }
 
-  await Promise.all(Array.from({ length: PARALLEL_CHECKS }, worker));
+  await Promise.all(Array.from({ length: parallel }, worker));
+  await flush();
   return { saved, checks };
 }
 
@@ -98,8 +126,11 @@ async function main() {
       total: { type: "string", default: "5000" },
       countries: { type: "string" },
       "dry-run": { type: "boolean", default: false },
+      parallel: { type: "string", default: String(DEFAULT_PARALLEL_CHECKS) },
     },
   });
+  const parallel = Number(values.parallel);
+  if (!Number.isInteger(parallel) || parallel < 1 || parallel > 64) throw new Error("--parallel must be a whole number from 1 to 64");
 
   const apiKey = process.env.GOOGLE_MAPS_SERVER_API_KEY;
   if (!apiKey) {
@@ -133,18 +164,18 @@ async function main() {
 
   for (const country of chosen) {
     const target = targets.get(country.code) ?? MIN_PER_COUNTRY;
-    const { saved, checks } = await collectForCountry(country, target, allCountries, spacing, apiKey);
+    const continent = continentByCode.get(country.code) ?? null;
+    // Saved in batches while the country is checked, so stopping the script half-way keeps what it found.
+    const save = async (batch: Coordinates[]) => {
+      if (dryRun) return;
+      await LocationModel.insertMany(batch.map((point) => ({ ...point, country: country.name, countryCode: country.code, continent })));
+    };
+    const { saved, checks } = await collectForCountry(country, target, allCountries, spacing, apiKey, parallel, save);
     checksTotal += checks;
 
     if (saved.length === 0) {
       noCoverage.push(country.code);
       continue;
-    }
-
-    // Saved after each country, so stopping the script half-way keeps what it found.
-    if (!dryRun) {
-      const continent = continentByCode.get(country.code) ?? null;
-      await LocationModel.insertMany(saved.map((point) => ({ ...point, country: country.name, countryCode: country.code, continent })));
     }
     savedTotal += saved.length;
     console.log(`${country.code} ${country.name}: ${saved.length}/${target} (${checks} checks)`);
