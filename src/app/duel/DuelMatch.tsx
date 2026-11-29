@@ -91,7 +91,9 @@ export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, error
     mapView = { mode: "party", rounds: [toMapRound(view, view.result)], fitPadding };
     mapBox = "inset-0";
   } else if (view.phase === "final" && view.history.length > 0) {
-    mapView = { mode: "party", rounds: view.history.map((result) => toMapRound(view, result)), fitPadding: { top: 150, right: 60, bottom: 340, left: 60 } };
+    // Small screens: the final card is slim (DuelFinal), so the pins only need to stay clear of a little.
+    const fitPadding = isCompactScreen() ? { top: 90, right: 28, bottom: 150, left: 28 } : { top: 150, right: 60, bottom: 340, left: 60 };
+    mapView = { mode: "party", rounds: view.history.map((result) => toMapRound(view, result)), fitPadding };
     mapBox = "inset-0";
   }
 

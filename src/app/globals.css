@@ -237,6 +237,11 @@ body {
     display: grid !important;
   }
 
+  /* Tap the small guess map to open it (GuessMapControls.tsx). */
+  .mobile-map-tap {
+    display: block !important;
+  }
+
   [role="toolbar"][aria-label="Map size"] {
     display: none !important;
   }
@@ -376,6 +381,10 @@ body {
     height: 58dvw !important;
   }
 
+  .mobile-map-tap {
+    display: block !important;
+  }
+
   .mobile-guess-button {
     right: 12px !important;
     bottom: 8px !important;
@@ -478,7 +487,7 @@ body {
     min-width: 0;
   }
 
-  .mobile-home-navbar > nav ul {
+  .mobile-home-navbar > .nav-pills ul {
     width: max-content;
     max-width: 100%;
     margin-inline: auto;
@@ -489,23 +498,23 @@ body {
     scrollbar-width: none;
   }
 
-  .mobile-home-navbar > nav ul::-webkit-scrollbar {
+  .mobile-home-navbar > .nav-pills ul::-webkit-scrollbar {
     display: none;
   }
 
-  .mobile-home-navbar > nav li {
+  .mobile-home-navbar > .nav-pills li {
     flex: 0 0 auto;
   }
 
-  .mobile-home-navbar > nav li a,
-  .mobile-home-navbar > nav li > span {
+  .mobile-home-navbar > .nav-pills li a,
+  .mobile-home-navbar > .nav-pills li > span {
     white-space: nowrap;
     gap: 0.3rem;
     padding: 0.4rem 0.5rem;
     font-size: 0.72rem;
   }
 
-  .mobile-home-navbar > nav li svg {
+  .mobile-home-navbar > .nav-pills li svg {
     width: 1rem;
     height: 1rem;
   }
@@ -690,8 +699,8 @@ body {
     gap: 0.45rem;
   }
 
-  .mobile-home-navbar > nav li a,
-  .mobile-home-navbar > nav li > span {
+  .mobile-home-navbar > .nav-pills li a,
+  .mobile-home-navbar > .nav-pills li > span {
     gap: 0.25rem;
     padding: 0.4rem 0.48rem;
     font-size: 0.74rem;

@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Box, House, Trophy, Users, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Box, House, Menu, Trophy, Users, X, type LucideIcon } from "lucide-react";
 import logo from "../../public/WhereOn Earth 3D Logo.png";
 
 type NavItem = {
@@ -72,7 +72,8 @@ function NavPills({ pathname }: { pathname: string }) {
   }, [pathname, target]);
 
   return (
-    <nav aria-label="Main" className="order-last w-full lg:order-none lg:w-auto">
+    // Small screens (`compact:`) get the Menu button below instead: these tabs wrapped onto two rows there.
+    <nav aria-label="Main" className="nav-pills order-last w-full lg:order-none lg:w-auto compact:hidden">
       <ul
         ref={listRef}
         className="relative flex flex-wrap gap-1 rounded-2xl border border-white/10 bg-slate-950/40 p-1.5 backdrop-blur-md"
@@ -116,6 +117,88 @@ function NavPills({ pathname }: { pathname: string }) {
   );
 }
 
+const MENU_ITEM = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold";
+
+// Small screens (phones held either way): one "Menu" button next to the logo instead of the tabs. It opens a
+// list of the same pages, and closes on a choice, a tap outside, Escape, or when the page changes.
+function NavMenu({ pathname }: { pathname: string }) {
+  // Which page the menu was opened on: moving to another page closes it by itself (no effect needed).
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+  const menuRef = useRef<HTMLElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnOutsideTap = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setOpenOn(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpenOn(null);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeOnOutsideTap);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideTap);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  return (
+    <nav ref={menuRef} aria-label="Main" className="relative mr-auto hidden compact:block">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpenOn(open ? null : pathname)}
+        className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-slate-950/40 px-3 py-2 text-sm font-semibold backdrop-blur-md transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-amber-300"
+      >
+        {open ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
+        Menu
+      </button>
+      {open && (
+        <ul
+          id={listId}
+          // Anchored to the button's RIGHT edge, so it opens over the logo and never past the screen's edge.
+          className="absolute top-full right-0 z-50 mt-2 flex w-56 flex-col gap-1 rounded-2xl border border-white/15 bg-slate-950/95 p-1.5 shadow-2xl shadow-black/50 backdrop-blur-md"
+        >
+          {NAV_ITEMS.map((item) => {
+            const href = item.href;
+            const active = href ? isActive(href, pathname) : false;
+            return (
+              <li key={item.label}>
+                {href ? (
+                  <Link
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setOpenOn(null)}
+                    className={`${MENU_ITEM} focus-visible:outline-2 focus-visible:outline-amber-300 ${
+                      active ? "bg-gradient-to-b from-sky-500 to-blue-700 text-white shadow-lg shadow-blue-900/50" : "text-white/85 hover:bg-white/10"
+                    }`}
+                  >
+                    <item.icon aria-hidden="true" className="size-5" />
+                    {item.label}
+                  </Link>
+                ) : (
+                  <span aria-disabled="true" className={`${MENU_ITEM} text-white/45`}>
+                    <item.icon aria-hidden="true" className="size-5" />
+                    {item.label}
+                    <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-xs">Soon</span>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </nav>
+  );
+}
+
 // The site's top bar. It lives in the ROOT LAYOUT, so it stays on screen while you move between pages
 // (only the page below it changes). The game has its own bar, so it's hidden there.
 // `userArea` (who's signed in) is rendered on the server and passed in.
@@ -138,6 +221,7 @@ export function NavBar({ userArea }: { userArea: ReactNode }) {
       {!logoOnly && (
         <>
           <NavPills pathname={pathname} />
+          <NavMenu pathname={pathname} />
           {userArea}
         </>
       )}

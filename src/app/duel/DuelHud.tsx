@@ -20,34 +20,39 @@ export function useSecondsUntil(at: number | null, clockOffset: number): number 
   return Math.max(0, Math.ceil((at - (now + clockOffset)) / 1000));
 }
 
+// One side's health: a coloured bar (yours blue — rose when low — theirs amber) with the players under it.
+// The same on every screen; small screens (`compact:`) get a slimmer bar and smaller name chips.
 function HealthBar({ health, players, view, align, ours }: { health: number; players: DuelPlayer[]; view: DuelView; align: "left" | "right"; ours: boolean }) {
   const percent = Math.max(0, Math.min(100, (health / START_HEALTH) * 100));
   const low = percent <= 25;
   return (
-    <div className={`flex w-full max-w-72 flex-col gap-1.5 ${align === "right" ? "items-end" : "items-start"}`}>
-      <div className="w-full rounded-2xl border border-white/15 bg-slate-950/75 p-1.5 shadow-xl backdrop-blur-md">
-        <div className="relative h-8 overflow-hidden rounded-xl bg-white/10" role="meter" aria-valuemin={0} aria-valuemax={START_HEALTH} aria-valuenow={health} aria-label={ours ? "Your health" : "Opponents' health"}>
+    <div className={`flex w-full max-w-72 min-w-0 flex-col gap-1.5 compact:gap-1 ${align === "right" ? "items-end" : "items-start"}`}>
+      <div className="w-full rounded-2xl border border-white/15 bg-slate-950/75 p-1.5 shadow-xl backdrop-blur-md compact:rounded-xl compact:p-1">
+        <div className="relative h-8 overflow-hidden rounded-xl bg-white/10 compact:h-6 compact:rounded-lg" role="meter" aria-valuemin={0} aria-valuemax={START_HEALTH} aria-valuenow={health} aria-label={ours ? "Your health" : "Opponents' health"}>
           <div
-            className={`absolute inset-y-0 rounded-xl transition-[width] duration-700 ease-out ${align === "right" ? "right-0" : "left-0"} ${
+            className={`absolute inset-y-0 rounded-xl transition-[width] duration-700 ease-out compact:rounded-lg ${align === "right" ? "right-0" : "left-0"} ${
               ours ? (low ? "bg-gradient-to-r from-rose-400 to-rose-500" : "bg-gradient-to-r from-sky-400 to-blue-600") : "bg-gradient-to-r from-amber-400 to-orange-500"
             }`}
             style={{ width: `${percent}%` }}
           />
-          <p className="relative grid h-full place-items-center text-sm font-extrabold tabular-nums drop-shadow">
+          <p className="relative grid h-full place-items-center text-sm font-extrabold tabular-nums drop-shadow compact:text-xs">
             <span>
               {health.toLocaleString()}
-              <span className="text-xs font-semibold text-white/75"> / {START_HEALTH.toLocaleString()}</span>
+              <span className="text-xs font-semibold text-white/75 compact:hidden"> / {START_HEALTH.toLocaleString()}</span>
             </span>
           </p>
         </div>
       </div>
-      <div className={`flex flex-wrap gap-1.5 ${align === "right" ? "justify-end" : ""}`}>
+      <div className={`flex max-w-full flex-wrap gap-1.5 compact:gap-1 ${align === "right" ? "justify-end" : ""}`}>
         {players.map((player) => (
-          <p key={player.id} className={`${GLASS} flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ${player.connected ? "" : "opacity-55"}`}>
-            <span className="max-w-28 truncate">{displayName(view, player)}</span>
-            {player.rating !== null && <span className="text-xs text-amber-200/90 tabular-nums">{player.rating}</span>}
-            {player.guessed && <Check aria-label="Guessed" className="size-4 text-emerald-300" />}
-            {!player.connected && <WifiOff aria-label={player.left ? "Left" : "Reconnecting"} className="size-3.5" />}
+          <p
+            key={player.id}
+            className={`${GLASS} flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold compact:gap-1 compact:px-2 compact:py-0.5 compact:text-xs ${player.connected ? "" : "opacity-55"}`}
+          >
+            <span className="max-w-28 truncate compact:max-w-24">{displayName(view, player)}</span>
+            {player.rating !== null && <span className="text-xs text-amber-200/90 tabular-nums compact:text-[10px]">{player.rating}</span>}
+            {player.guessed && <Check aria-label="Guessed" className="size-4 shrink-0 text-emerald-300 compact:size-3.5" />}
+            {!player.connected && <WifiOff aria-label={player.left ? "Left" : "Reconnecting"} className="size-3.5 shrink-0" />}
           </p>
         ))}
       </div>
@@ -87,6 +92,8 @@ function LeaveButton({ onLeave, confirm, ranked }: { onLeave: () => void; confir
 // The top of the duel screen: your side's health on the left, theirs on the right, and — only while a round is
 // being played — the round clock in the middle (with the damage multiplier once it kicks in). Between rounds
 // there is NO clock: a countdown there looked like the game clock. The round card shows a slim bar instead.
+// Phones get the same row (health bars beside the clock, same colours), just slimmer: the game is always
+// sideways there (wide and short), so a second row under the clock would only cover more of the picture.
 export function DuelHud({ view, clockOffset, onLeave }: { view: DuelView; clockOffset: number; onLeave: () => void }) {
   const { ours, theirs, ourPlayers, theirPlayers } = sides(view);
   const inRound = view.phase === "round";
@@ -95,9 +102,9 @@ export function DuelHud({ view, clockOffset, onLeave }: { view: DuelView; clockO
 
   return (
     <header className="mobile-party-hud pointer-events-none absolute inset-x-0 top-0 z-[600] grid grid-cols-[1fr_auto_1fr] items-start gap-2 p-3 sm:p-4">
-      <div className="pointer-events-auto flex items-start gap-2">
+      <div className="pointer-events-auto flex min-w-0 items-start gap-2">
         <LeaveButton onLeave={onLeave} confirm={view.phase === "round" || view.phase === "intro"} ranked={view.ranked} />
-        <div className="hidden min-w-0 flex-1 sm:block">
+        <div className="min-w-0 flex-1">
           <HealthBar health={view.health[ours]} players={ourPlayers} view={view} align="left" ours />
         </div>
       </div>
@@ -118,16 +125,8 @@ export function DuelHud({ view, clockOffset, onLeave }: { view: DuelView; clockO
         <div />
       )}
 
-      <div className="pointer-events-auto col-start-3 flex justify-end">
-        <div className="hidden w-full justify-end sm:flex">
-          <HealthBar health={view.health[theirs]} players={theirPlayers} view={view} align="right" ours={false} />
-        </div>
-      </div>
-
-      {/* Phones: both health bars as one compact strip under the clock. */}
-      <div className="pointer-events-auto col-span-3 grid grid-cols-2 gap-2 sm:hidden">
-        <p className={`${GLASS} rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums`}>You {view.health[ours].toLocaleString()}</p>
-        <p className={`${GLASS} rounded-xl px-3 py-1.5 text-right text-sm font-bold tabular-nums text-amber-200`}>Them {view.health[theirs].toLocaleString()}</p>
+      <div className="pointer-events-auto col-start-3 flex min-w-0 justify-end">
+        <HealthBar health={view.health[theirs]} players={theirPlayers} view={view} align="right" ours={false} />
       </div>
     </header>
   );

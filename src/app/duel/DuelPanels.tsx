@@ -138,19 +138,26 @@ export function DuelFinal({ view, onPlayAgain }: { view: DuelView; onPlayAgain: 
   const draw = view.winner === "draw";
   const change = view.ratingChanges?.[view.you];
   const opponentsLeft = view.players.filter((player) => player.team === theirs).every((player) => player.left);
+  // Small screens: compact buttons for the slim card.
+  const slimButton = "whitespace-nowrap compact:py-1.5 compact:text-sm";
 
+  // A card floating at the bottom of the map of every round. On small screens (`compact:`) it is a SLIM card,
+  // like the round results: the result, health and rating on one or two lines, then the buttons — so the map
+  // stays visible instead of the card taking the bottom half of the screen.
   return (
     <section
       aria-live="polite"
-      className="absolute inset-x-0 bottom-0 z-[500] flex max-h-[60%] flex-col items-center gap-4 overflow-y-auto border-t border-white/10 bg-gradient-to-b from-[#062a5f]/95 to-[#020f2b]/95 p-5 text-center shadow-2xl backdrop-blur-md sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[28rem] sm:-translate-x-1/2 sm:rounded-3xl sm:border"
+      className="absolute bottom-6 left-1/2 z-[500] flex max-h-[60%] w-[28rem] max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-4 overflow-y-auto rounded-3xl border border-white/10 bg-gradient-to-b from-[#062a5f]/95 to-[#020f2b]/95 p-5 text-center shadow-2xl backdrop-blur-md compact:bottom-2 compact:w-[calc(100%-1.5rem)] compact:max-w-xl compact:flex-row compact:flex-wrap compact:justify-center compact:gap-x-3 compact:gap-y-1.5 compact:rounded-xl compact:px-3 compact:py-2"
     >
-      <p className="text-sm font-semibold tracking-wider text-white/60 uppercase">{duelTitle(view)}</p>
-      <h1 className={`flex items-center gap-2 text-4xl font-extrabold ${draw ? "" : won ? "text-amber-300" : "text-rose-300"}`}>
-        {won && <Crown aria-hidden="true" className="size-8" />}
+      <p className="text-sm font-semibold tracking-wider text-white/60 uppercase compact:hidden">{duelTitle(view)}</p>
+      <h1 className={`flex items-center gap-2 text-4xl font-extrabold compact:gap-1.5 compact:text-2xl ${draw ? "" : won ? "text-amber-300" : "text-rose-300"}`}>
+        {won && <Crown aria-hidden="true" className="size-8 compact:size-6" />}
         {draw ? "Draw" : won ? "Victory!" : "Defeat"}
       </h1>
-      {opponentsLeft && won && <p className="-mt-2 text-white/75">Your opponent{view.mode === "2v2" ? "s" : ""} left the duel.</p>}
-      <p className="text-white/80">
+      {opponentsLeft && won && (
+        <p className="-mt-2 text-white/75 compact:mt-0 compact:text-xs">Your opponent{view.mode === "2v2" ? "s" : ""} left the duel.</p>
+      )}
+      <p className="text-white/80 compact:text-xs">
         Health left: <strong className="text-white tabular-nums">{view.health[ours].toLocaleString()}</strong> vs{" "}
         <strong className="text-white tabular-nums">{view.health[theirs].toLocaleString()}</strong> · {view.history.length}{" "}
         {view.history.length === 1 ? "round" : "rounds"}
@@ -158,24 +165,30 @@ export function DuelFinal({ view, onPlayAgain }: { view: DuelView; onPlayAgain: 
 
       {view.ranked &&
         (change ? (
-          <p className={`flex items-center gap-2 rounded-xl px-4 py-2 text-lg font-bold ${change.after >= change.before ? "bg-emerald-500/15 text-emerald-200" : "bg-rose-500/15 text-rose-200"}`}>
-            {change.after >= change.before ? <TrendingUp aria-hidden="true" className="size-5" /> : <TrendingDown aria-hidden="true" className="size-5" />}
+          <p
+            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-lg font-bold compact:gap-1.5 compact:rounded-lg compact:px-2.5 compact:py-1 compact:text-sm ${change.after >= change.before ? "bg-emerald-500/15 text-emerald-200" : "bg-rose-500/15 text-rose-200"}`}
+          >
+            {change.after >= change.before ? (
+              <TrendingUp aria-hidden="true" className="size-5 compact:size-4" />
+            ) : (
+              <TrendingDown aria-hidden="true" className="size-5 compact:size-4" />
+            )}
             Rating {change.before} → {change.after} ({change.after - change.before >= 0 ? "+" : ""}
             {change.after - change.before})
           </p>
         ) : (
-          <p className="flex items-center gap-2 text-white/70">
+          <p className="flex items-center gap-2 text-white/70 compact:text-xs">
             <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Updating your rating…
           </p>
         ))}
 
-      <div className="grid w-full grid-cols-2 gap-2">
+      <div className="grid w-full grid-cols-2 gap-2 compact:basis-full">
         {onPlayAgain && (
-          <button type="button" onClick={onPlayAgain} className={`${GLASS_PRIMARY_BUTTON} whitespace-nowrap`}>
+          <button type="button" onClick={onPlayAgain} className={`${GLASS_PRIMARY_BUTTON} ${slimButton}`}>
             <RotateCcw aria-hidden="true" className="size-4" /> Find another duel
           </button>
         )}
-        <Link href="/" className={`${GLASS_BUTTON} whitespace-nowrap ${onPlayAgain ? "" : "col-span-2"}`}>
+        <Link href="/" className={`${GLASS_BUTTON} ${slimButton} ${onPlayAgain ? "" : "col-span-2"}`}>
           <Home aria-hidden="true" className="size-4" /> Home
         </Link>
       </div>

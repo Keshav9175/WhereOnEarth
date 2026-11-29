@@ -70,6 +70,18 @@ export function GuessMapControls({
         )}
       </button>
       </div>
+      {onToggleMobile && !mobileExpanded && (
+        // Phones (globals.css .mobile-map-tap): a tap anywhere on the small map opens it, like the expand button.
+        // It sits on top of the map, so that first tap doesn't drop a pin you can barely see; the next one does.
+        // Hidden from screen readers and Tab: the expand button below does the same, with a label.
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={onToggleMobile}
+          className="mobile-map-tap absolute inset-0 z-[15] hidden cursor-pointer"
+        />
+      )}
       {onToggleMobile && (
         <button
           type="button"
