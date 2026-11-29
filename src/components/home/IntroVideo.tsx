@@ -1,12 +1,14 @@
 "use client";
 
 import { SkipForward } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { OCEAN_BACKGROUND } from "@/components/PageShell";
 import { INTRO_ATTRIBUTE, INTRO_SEEN_KEY, INTRO_VIDEO_LANDSCAPE } from "@/lib/intro";
 
 // If the video hasn't started after this long (slow network, blocked autoplay), give up quietly.
 const START_TIMEOUT_MS = 6000;
+// The CSS variable globals.css reads for the home page's padding while the intro plays.
+const SCROLLBAR_WIDTH_VARIABLE = "--intro-scrollbar-width";
 
 // The <html> attribute never changes while the intro plays, so there is nothing to subscribe to.
 const subscribe = () => () => {};
@@ -37,6 +39,23 @@ export function IntroVideo() {
 
   const active = shouldPlay && !done;
 
+  // How wide this computer's scrollbar is (0 with overlay scrollbars: phones, most Macs). While the intro plays, the
+  // home page underneath gets that much padding (globals.css), so it already has its final width when the intro
+  // ends and the scrollbar space comes back — nothing moves.
+  useLayoutEffect(() => {
+    if (!active) return;
+    // Measured to the fraction of a pixel (with display scaling a scrollbar can be 15.2 px): a box that always shows
+    // a scrollbar, minus the box inside it.
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll";
+    const inner = document.createElement("div");
+    probe.appendChild(inner);
+    document.body.appendChild(probe);
+    const scrollbarWidth = probe.getBoundingClientRect().width - inner.getBoundingClientRect().width;
+    probe.remove();
+    document.documentElement.style.setProperty(SCROLLBAR_WIDTH_VARIABLE, `${scrollbarWidth}px`);
+  }, [active]);
+
   useEffect(() => {
     if (!active) return;
     skipRef.current?.focus();
@@ -56,6 +75,7 @@ export function IntroVideo() {
   // After the fade-out: hide the intro screen for good and hand the page back.
   function finish() {
     document.documentElement.removeAttribute(INTRO_ATTRIBUTE);
+    document.documentElement.style.removeProperty(SCROLLBAR_WIDTH_VARIABLE);
     setDone(true);
   }
 

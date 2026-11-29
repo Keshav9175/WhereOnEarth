@@ -25,11 +25,17 @@
   }
 }
 
-/* While the intro plays, drop the scrollbar and the space kept for it (scrollbar-gutter below),
-   so the intro covers the window edge to edge. */
+/* While the intro plays, drop the scrollbar and the space kept for it (scrollbar-gutter below), so the intro covers
+   the window edge to edge (nothing can be drawn over that space while it's kept). The home page underneath gets
+   the same space as padding instead — the scrollbar's width, measured by IntroVideo — so it is already laid out at
+   its final width: when the intro ends, the padding goes and the space comes back at the same moment, and nothing
+   moves. (Without it the home screen was ~15px wider during the intro and visibly shifted at the end.) */
 html[data-intro="play"] {
   overflow: hidden;
   scrollbar-gutter: auto;
+}
+html[data-intro="play"] body {
+  padding-right: var(--intro-scrollbar-width, 0px);
 }
 
 /* Our colour palette as CSS variables. Dark mode swaps the values automatically. */

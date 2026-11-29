@@ -763,3 +763,30 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
   other map buttons, smaller on `compact:` screens; − greys out at the whole-world view; bottom-left when a panel
   covers the map's right side).
 - **Status:** Accepted (2026-11-29).
+
+## D-043 — Famous places = UNESCO sites + the world's famous tourist places
+- **Context:** owner (2026-11-29): a map of all the tourist places around the world. Famous places (D-026) had only
+  UNESCO World Heritage Sites (692 with Street View) — no Eiffel Tower, Times Square, Golden Gate Bridge, Big Ben…
+- **List (`npm run fetch:landmarks` → `scripts/data/landmarks.json`):** Wikidata (CC0), one SPARQL query per kind of
+  place (towers, bridges, statues, palaces, castles, cathedrals, temples, mosques, museums, squares, streets, parks,
+  stadiums, waterfalls, triumphal arches, hotels… ~50 kinds, each with its direct sub-kinds: a "suspension bridge"
+  is a bridge); one query for all kinds runs past Wikidata's 60 s limit. "Famous" = an article in ≥ 20 Wikipedia
+  languages (≥ 40 for stadiums and railway stations, which are otherwise every club ground and main station).
+  UNESCO sites are left out (already on the map). Result: 5,510 places, best-known first.
+- **Seeding (`npm run seed:landmarks`):** like the UNESCO seed — Google's own panorama within ~200 m
+  (`officialPanorama.ts`), saved with tags `landmark` + `famous`, `landmark` = the name, new `wikidataId` (re-runs skip
+  saved places). A place within 200 m of a spot already on the map is skipped (the Louvre Museum, Palace and Pyramid
+  are one stop). Mountains are not included (their point is the summit, almost never near Street View).
+- **Map:** Famous places now reads the tag `famous` (the UNESCO sites get it too; `seed-unesco` adds it from now on).
+  Additive, so the site works before and after deploying. The map card says "famous places with Street View".
+- **Status:** Accepted (2026-11-29).
+
+## D-044 — No shift when the intro hands over to the home screen
+- **Cause (measured):** while the intro played, `<html>` dropped the space kept for the scrollbar (so the video could
+  cover the window edge to edge), so the home page underneath was 1536 px wide; when the intro ended the space came
+  back and it became 1520.8 px — the whole home screen visibly moved.
+- **Fix:** the intro still drops the space (nothing can be drawn over it while it's kept), but the page underneath gets
+  the same width as padding — the scrollbar's width, measured to the fraction of a pixel by `IntroVideo` into
+  `--intro-scrollbar-width` (0 with overlay scrollbars: phones, most Macs). When the intro ends the padding goes and
+  the space returns together. Measured: 1520.8 px during the intro, through the fade and after.
+- **Status:** Accepted (2026-11-29).
