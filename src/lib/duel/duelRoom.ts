@@ -277,10 +277,13 @@ export class DuelRoom {
       this.players.delete(playerId);
       return { disband: playerId === this.hostId };
     }
+    // Going after the end (Home, "Find another duel", closing the tab) changes nothing: marking them as
+    // left would make the winner's screen say the opponent left, as if it had been a forfeit.
+    if (this.phase === "final") return { disband: false };
     player.left = true;
     player.connected = false;
     this.currentRound?.pins.delete(playerId);
-    if (this.phase !== "final" && this.activeMembers(player.team).length === 0) {
+    if (this.activeMembers(player.team).length === 0) {
       this.winner = otherTeam(player.team);
       this.phase = "final";
       this.nextAt = null;

@@ -56,6 +56,9 @@ export function useDuelSocket({ onReady }: { onReady: () => void }) {
   const [waiting, setWaiting] = useState(false); // a queue/create/join was sent, no answer yet
   // True while a refresh is getting this tab back into its duel (the page must not start a new search then).
   const [rejoining, setRejoining] = useState(false);
+  const rejoiningRef = useRef(false); // the same, readable from the socket's event handlers
+  // This page has shown a duel. Until then, a seat that can't be rejoined is just left over from an earlier visit.
+  const shownDuelRef = useRef(false);
 
   const socketRef = useRef<WebSocket | null>(null);
   const queueRef = useRef<DuelClientMessage[]>([]);
@@ -84,6 +87,7 @@ export function useDuelSocket({ onReady }: { onReady: () => void }) {
         const seat = readSeat();
         if (seat) {
           wantDuelRef.current = true;
+          rejoiningRef.current = true;
           setRejoining(true);
           socket.send(JSON.stringify({ type: "rejoin", ...seat } satisfies DuelClientMessage));
         }
@@ -112,8 +116,13 @@ export function useDuelSocket({ onReady }: { onReady: () => void }) {
             writeSeat({ duelId: message.duelId, token: message.token });
             return;
           case "state":
+            rejoiningRef.current = false;
             setRejoining(false);
             if (!wantDuelRef.current) return;
+            shownDuelRef.current = true;
+            // A finished duel can't be played on: forget its seat, so the next duel (or a refresh) starts a new
+            // search instead of rejoining this one and showing its result again.
+            if (message.view.phase === "final") writeSeat(null);
             searchingRef.current = false;
             waitingRef.current = false;
             setWaiting(false);
@@ -126,10 +135,22 @@ export function useDuelSocket({ onReady }: { onReady: () => void }) {
             if (waitingRef.current) setFailure(message.message);
             waitingRef.current = false;
             setWaiting(false);
+            rejoiningRef.current = false;
             setRejoining(false);
             showError(message.message);
             return;
           case "closed":
+            if (rejoiningRef.current && !shownDuelRef.current) {
+              // The seat was left over from an earlier visit and that duel is gone (e.g. you went Back mid-duel
+              // and it ended without you). This visit is for a NEW duel: start it, don't report the old one.
+              rejoiningRef.current = false;
+              setRejoining(false);
+              wantDuelRef.current = false;
+              writeSeat(null);
+              onReadyRef.current();
+              return;
+            }
+            rejoiningRef.current = false;
             searchingRef.current = false;
             waitingRef.current = false;
             setFailure(message.message);

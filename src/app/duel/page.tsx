@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { FreshEachVisit } from "@/components/FreshEachVisit";
 import { DuelApp } from "./DuelApp";
 
 export const metadata: Metadata = {
@@ -19,8 +20,13 @@ async function DuelFromLink({ searchParams }: PageProps) {
   if (!inviteCode && mode !== "1v1" && mode !== "2v2") redirect("/");
   const duelMode = mode === "2v2" ? "2v2" : "1v1";
   const isRanked = ranked === "1" && !inviteCode;
-  // A new address (e.g. "Play unranked" after "Ranked needs an account") = a fresh start.
-  return <DuelApp key={`${duelMode}-${isRanked}-${inviteCode}`} mode={duelMode} ranked={isRanked} inviteCode={inviteCode} />;
+  // A new address (e.g. "Play unranked" after "Ranked needs an account") = a fresh start. So is every new
+  // visit from the home page (FreshEachVisit): it searches again instead of showing the last duel's result.
+  return (
+    <FreshEachVisit>
+      <DuelApp key={`${duelMode}-${isRanked}-${inviteCode}`} mode={duelMode} ranked={isRanked} inviteCode={inviteCode} />
+    </FreshEachVisit>
+  );
 }
 
 // /duel — online duels: 1 vs 1 or 2 vs 2, ranked or unranked, or a friend's private duel by code.

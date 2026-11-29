@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { FreshEachVisit } from "@/components/FreshEachVisit";
 import { DEFAULT_MAP_ID, findMap } from "@/lib/maps/catalog";
 import { getAvatar } from "@/server/services/avatarService";
 import { listCountryMaps, resolveMap } from "@/server/services/mapService";
@@ -31,8 +32,13 @@ async function GameOnMap({ searchParams }: PageProps) {
 
   // Only what the map picker needs crosses to the browser.
   const countries = countryMaps.map(({ id, name, countryCode }) => ({ id, name, countryCode }));
-  // `key`: a different map = a brand-new PlayGame, which starts a new game on that map.
-  return <PlayGame key={map.id} map={map} countryMaps={countries} avatar={avatar} />;
+  // `key`: a different map = a brand-new PlayGame, which starts a new game on that map. FreshEachVisit: so does
+  // every new visit from the home page (not the last game's summary, kept by Next.js while you were away).
+  return (
+    <FreshEachVisit>
+      <PlayGame key={map.id} map={map} countryMaps={countries} avatar={avatar} />
+    </FreshEachVisit>
+  );
 }
 
 // /play?map=europe or /play?map=fr — the game screen. The interactive part lives in a client component.

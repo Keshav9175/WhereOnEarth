@@ -107,6 +107,21 @@ describe("a 1 vs 1 duel", () => {
     expect(view.winner).toBe("a");
   });
 
+  it("doesn't show the loser as having left when they go after the duel is over", () => {
+    const { room, ids } = startedDuel("1v1", [PARIS]);
+    room.guess(ids[0], PARIS, T0 + 5000);
+    room.guess(ids[1], TOKYO, T0 + 5000);
+    room.endRound(T0 + 6000);
+    room.advance(T0 + 20_000);
+    expect(room.viewFor(ids[0]).winner).toBe("a");
+    // The loser presses Home or "Find another duel", or closes the tab: the winner's screen mustn't change
+    // to "Your opponent left the duel."
+    room.removePlayer(ids[1]);
+    const view = room.viewFor(ids[0]);
+    expect(view.winner).toBe("a");
+    expect(view.players.find((player) => player.id === ids[1])?.left).toBe(false);
+  });
+
   it("ends on health when the places run out, and calls equal health a draw", () => {
     const { room, ids } = startedDuel("1v1", [PARIS]);
     room.guess(ids[0], PARIS, T0 + 5000);
