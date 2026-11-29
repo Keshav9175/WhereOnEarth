@@ -23,9 +23,10 @@ export function GoogleSignInButton({ callbackURL = "/" }: GoogleSignInButtonProp
     try {
       const result = await signIn.social({
         provider: "google",
-        // Both go through the mascot picker (it only shows when the player has no picture yet, D-037).
+        // Returning players go through the mascot picker (it only shows when they have no picture yet, D-037).
+        // New players choose their username and mascot on one screen, then play their first game.
         callbackURL: afterSignIn(callbackURL),
-        newUserCallbackURL: `${CHOOSE_USERNAME_URL}?next=${encodeURIComponent(afterSignIn(FIRST_GAME_URL))}`,
+        newUserCallbackURL: `${CHOOSE_USERNAME_URL}?next=${encodeURIComponent(FIRST_GAME_URL)}`,
       });
       if (result.error) {
         setError(result.error.message ?? "Could not start Google sign-in.");
