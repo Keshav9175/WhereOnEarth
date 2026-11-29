@@ -89,6 +89,8 @@ export function DuelApp({ mode, ranked, inviteCode }: DuelAppProps) {
               }
             : null
         }
+        // Public 2 vs 2: search again with the same teammate (the server starts it once both press it).
+        onPlayAgainTogether={view.code === null && view.mode === "2v2" && view.phase === "final" ? () => send({ type: "playAgain" }) : null}
       />
     );
   }

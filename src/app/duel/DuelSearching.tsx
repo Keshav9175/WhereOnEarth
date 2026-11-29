@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Radar, X } from "lucide-react";
+import { Radar, Users, X } from "lucide-react";
 import { GLASS_BUTTON, GLASS_CARD, GLASS_CHIP } from "@/components/ui/glass";
 import { modeLabel, playersNeeded } from "./duelUi";
 import type { QueueInfo } from "./useDuelSocket";
@@ -19,7 +19,8 @@ function useElapsed(since: number) {
 // While the server looks for opponents (and, in 2 vs 2, a teammate).
 export function DuelSearching({ queue, onCancel, onInvite }: { queue: QueueInfo; onCancel: () => void; onInvite: () => void }) {
   const elapsed = useElapsed(queue.since);
-  const others = playersNeeded(queue.mode) - 1;
+  // Searching with your teammate ("Play again together"): only the two opponents are missing.
+  const others = playersNeeded(queue.mode) - (queue.partner ? 2 : 1);
 
   return (
     <div className="grid flex-1 place-items-center px-3 py-4 sm:p-6">
@@ -34,8 +35,16 @@ export function DuelSearching({ queue, onCancel, onInvite }: { queue: QueueInfo;
             {modeLabel(queue.mode)} · {queue.ranked ? "Ranked" : "Unranked"}
           </p>
           <h1 className="mt-1 text-2xl font-bold">
-            Looking for {others === 1 ? "an opponent" : `${others} players`}…
+            {queue.partner ? "Looking for opponents…" : `Looking for ${others === 1 ? "an opponent" : `${others} players`}…`}
           </h1>
+          {queue.partner && (
+            <p className="mt-1 flex items-center justify-center gap-1.5 text-white/80">
+              <Users aria-hidden="true" className="size-4 shrink-0 text-sky-300" />
+              <span className="truncate">
+                With your teammate <strong className="text-white">{queue.partner}</strong>
+              </span>
+            </p>
+          )}
           <p className="mt-1 font-mono text-3xl font-bold tabular-nums">{elapsed}</p>
         </div>
         <div className="flex flex-wrap justify-center gap-2 text-sm">

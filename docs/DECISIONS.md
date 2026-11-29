@@ -706,3 +706,21 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
   keyboard over the page (`interactiveWidget: "resizes-visual"`); and on touch screens "Edit profile" and the
   username screen no longer jump into the text field (which popped the keyboard at once).
 - **Status:** Accepted (2026-11-29).
+
+## D-040 — 2 vs 2: play again with the same teammate
+- **Context:** owner request (2026-11-29): after a 2 vs 2, start the next match with the same teammate (new opponents);
+  show whether the teammate left or pressed play again; if they left, a new duel with another teammate.
+- **Rules (`DuelRoom`, tested):** after a PUBLIC 2 vs 2 (searched, not a private code duel), `votePlayAgain` records
+  "Play again together"; each player's view has `playAgain`. Once every member of a team is still here and has
+  voted, the room returns the team. Leaving after the end (Home, "Find another duel", closing the tab) shows the
+  player as disconnected (not "left": the result doesn't change) and drops their vote.
+- **Matchmaking (`matchmaker.ts`, tested):** a queue entry can be a PAIR (`size: 2`, average rating). A pair is
+  never split: pair vs pair, or pair vs two players on their own. Earliest searchers still go first.
+- **Server (`duelServer.ts`, integration-tested over WebSockets with the database stubbed):** a search has members
+  (one, or the pair). New message `playAgain`; when the team's vote completes, both leave the finished duel and
+  queue together. `queued` now carries `partner`. If either of the pair cancels, searches alone, or closes the tab,
+  the other is told ("… stopped searching, so your search together ended.").
+- **Screens:** the end card shows the teammate's status (left / wants to play again / deciding, or "Waiting for …"
+  after you pressed it) and "Play again with …" next to "Find another duel" (a new teammate) and Home; the search
+  screen says "With your teammate …". The website and the party server must be deployed together (new message).
+- **Status:** Accepted (2026-11-29).

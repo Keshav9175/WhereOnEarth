@@ -12,7 +12,8 @@ const SEAT_KEY = "woe-duel-seat";
 
 type Seat = { duelId: string; token: string };
 export type DuelStatus = "connecting" | "open" | "reconnecting";
-export type QueueInfo = { mode: DuelMode; ranked: boolean; searching: number; rating: number | null; since: number };
+// `partner`: your teammate when you search together ("Play again together"), else null.
+export type QueueInfo = { mode: DuelMode; ranked: boolean; searching: number; rating: number | null; partner: string | null; since: number };
 
 function readSeat(): Seat | null {
   try {
@@ -103,12 +104,18 @@ export function useDuelSocket({ onReady }: { onReady: () => void }) {
           return;
         }
         switch (message.type) {
-          case "queued":
+          case "queued": {
             searchingRef.current = true;
             waitingRef.current = false;
             setWaiting(false);
-            setQueue((current) => ({ ...message, since: current?.since ?? Date.now() }));
+            // Searching: the duel we came from is behind us (e.g. a finished 2 vs 2 whose team pressed "Play again
+            // together" — the server put us in the queue as a pair). The next "seat" brings the new duel.
+            wantDuelRef.current = true;
+            setView(null);
+            const { mode, ranked, searching, rating, partner } = message;
+            setQueue((current) => ({ mode, ranked, searching, rating, partner, since: current?.since ?? Date.now() }));
             return;
+          }
           case "seat":
             searchingRef.current = false;
             wantDuelRef.current = true;

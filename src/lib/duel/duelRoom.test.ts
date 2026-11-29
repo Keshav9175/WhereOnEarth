@@ -168,6 +168,55 @@ describe("a 2 vs 2 duel", () => {
   });
 });
 
+describe("playing again with the same teammate (2 vs 2)", () => {
+  // A finished public 2 vs 2: Ana + Cai (team a) beat Ben + Dee (team b).
+  function finishedDuel() {
+    const { room, ids } = startedDuel("2v2", [PARIS]);
+    const [ana, cai, ben, dee] = ids;
+    room.guess(ana, PARIS, T0 + 5000);
+    room.guess(cai, PARIS, T0 + 5000);
+    room.guess(ben, TOKYO, T0 + 5000);
+    room.guess(dee, TOKYO, T0 + 5000);
+    room.endRound(T0 + 6000);
+    room.advance(T0 + 20_000);
+    expect(room.phase).toBe("final");
+    return { room, ana, cai, ben, dee };
+  }
+
+  it("shows who wants to play again, and returns the team once both teammates do", () => {
+    const { room, ana, cai } = finishedDuel();
+    expect(room.votePlayAgain(ana)).toBeNull(); // Cai hasn't decided yet
+    expect(room.viewFor(cai).players.find((player) => player.id === ana)?.playAgain).toBe(true);
+    const team = room.votePlayAgain(cai);
+    expect(team?.map((member) => member.id).sort()).toEqual([ana, cai].sort());
+    expect(team?.[0]).toMatchObject({ name: expect.any(String), userId: null });
+  });
+
+  it("doesn't count a teammate who has gone", () => {
+    const { room, ana, cai } = finishedDuel();
+    room.votePlayAgain(cai);
+    room.removePlayer(cai); // Cai pressed Home after voting
+    const view = room.viewFor(ana);
+    expect(view.players.find((player) => player.id === cai)).toMatchObject({ connected: false, playAgain: false, left: false });
+    expect(room.votePlayAgain(ana)).toBeNull();
+  });
+
+  it("forgets the vote of a teammate whose connection drops", () => {
+    const { room, ana, cai } = finishedDuel();
+    room.votePlayAgain(cai);
+    room.setConnected(cai, false);
+    expect(room.votePlayAgain(ana)).toBeNull();
+  });
+
+  it("is only for public 2 vs 2 duels that are over", () => {
+    const { room, ids } = startedDuel("2v2");
+    expect(() => room.votePlayAgain(ids[0])).toThrow(DuelError); // still playing
+    const oneVsOne = startedDuel("1v1", [PARIS]);
+    oneVsOne.room.removePlayer(oneVsOne.ids[1]);
+    expect(() => oneVsOne.room.votePlayAgain(oneVsOne.ids[0])).toThrow(DuelError);
+  });
+});
+
 describe("a private duel lobby", () => {
   it("splits friends evenly, lets them switch team, and only the creator starts it", () => {
     const room = new DuelRoom({ id: "d2", mode: "2v2", ranked: false, code: "123456" });

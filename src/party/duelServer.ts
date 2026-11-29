@@ -27,14 +27,22 @@ const FINISHED_DUEL_TTL_MS = 2 * 60_000; // the final screen stays rejoinable th
 const MESSAGES_PER_10S = 40; // flood protection per connection
 const MATCH_CHECK_MS = 3000; // ranked searches get less picky over time, so look again regularly
 
-type Search = {
-  key: string;
+// One player in a search.
+type SearchMember = {
   connection: Connection;
-  mode: DuelMode;
-  ranked: boolean;
   name: string;
   avatar: AvatarRef | null; // their picture, shown in their map pin (D-037)
   userId: string | null;
+  rating: number;
+};
+
+// One entry in a queue: a player on their own, or (2 vs 2, "Play again together") a pair of teammates who stay
+// together. `rating` is the members' average (what matchmaking compares).
+type Search = {
+  key: string;
+  mode: DuelMode;
+  ranked: boolean;
+  members: SearchMember[];
   rating: number;
   since: number;
 };
@@ -185,21 +193,40 @@ function finish(duel: Duel) {
 
 function broadcastQueue(key: string) {
   const queue = queues.get(key) ?? [];
+  const searching = queue.reduce((total, search) => total + search.members.length, 0);
   for (const search of queue) {
-    send(search.connection, {
-      type: "queued",
-      mode: search.mode,
-      ranked: search.ranked,
-      searching: queue.length,
-      rating: search.ranked ? search.rating : null,
-    });
+    for (const member of search.members) {
+      const partner = search.members.find((other) => other !== member);
+      send(member.connection, {
+        type: "queued",
+        mode: search.mode,
+        ranked: search.ranked,
+        searching,
+        rating: search.ranked ? member.rating : null,
+        partner: partner?.name ?? null,
+      });
+    }
   }
 }
 
+function enqueue(search: Search) {
+  for (const member of search.members) member.connection.search = search;
+  const key = queueKey(search.mode, search.ranked);
+  queues.set(key, [...(queues.get(key) ?? []), search]);
+  matchQueue(key);
+}
+
+// Stop this connection's search. A pair searches together, so their search stops for BOTH: the partner is told why.
 function leaveQueue(connection: Connection) {
   const search = connection.search;
   if (!search) return;
-  connection.search = null;
+  const leaving = search.members.find((member) => member.connection === connection);
+  for (const member of search.members) {
+    member.connection.search = null;
+    if (member.connection !== connection) {
+      send(member.connection, { type: "closed", message: `${leaving?.name ?? "Your teammate"} stopped searching, so your search together ended.` });
+    }
+  }
   const key = queueKey(search.mode, search.ranked);
   queues.set(key, (queues.get(key) ?? []).filter((other) => other !== search));
   broadcastQueue(key);
@@ -213,11 +240,12 @@ function matchQueue(key: string) {
   for (;;) {
     const current = queues.get(key) ?? [];
     const playersNeeded = (TEAM_SIZE[mode] * 2) as 2 | 4;
-    const match = findMatch(current.map(({ key: k, rating, since }) => ({ key: k, rating, since })), playersNeeded, ranked, Date.now());
+    const searchers = current.map(({ key: k, rating, since, members }) => ({ key: k, rating, since, size: members.length }));
+    const match = findMatch(searchers, playersNeeded, ranked, Date.now());
     if (!match) break;
     const chosen = current.filter((search) => match.teams[search.key]);
     queues.set(key, current.filter((search) => !match.teams[search.key]));
-    for (const search of chosen) search.connection.search = null;
+    for (const search of chosen) for (const member of search.members) member.connection.search = null;
     void startMatchedDuel(chosen, match.teams, mode, ranked);
   }
   broadcastQueue(key);
@@ -225,19 +253,22 @@ function matchQueue(key: string) {
 
 async function startMatchedDuel(searches: Search[], teams: Record<string, Team>, mode: DuelMode, ranked: boolean) {
   const duel = createDuel({ mode, ranked, code: null });
+  // A pair's two players both go on the team the matchmaker gave the pair.
   for (const search of searches) {
-    const id = randomUUID();
-    const token = randomBytes(24).toString("base64url");
-    duel.room.addPlayer({
-      id,
-      token,
-      name: search.name,
-      avatar: search.avatar,
-      userId: search.userId,
-      rating: ranked ? search.rating : null,
-      team: teams[search.key],
-    });
-    seat(search.connection, duel, id, token);
+    for (const member of search.members) {
+      const id = randomUUID();
+      const token = randomBytes(24).toString("base64url");
+      duel.room.addPlayer({
+        id,
+        token,
+        name: member.name,
+        avatar: member.avatar,
+        userId: member.userId,
+        rating: ranked ? member.rating : null,
+        team: teams[search.key],
+      });
+      seat(member.connection, duel, id, token);
+    }
   }
   try {
     duel.room.start(await pickDuelLocations(), Date.now());
@@ -257,10 +288,13 @@ async function handle(connection: Connection, message: DuelClientMessage) {
   const duel = connection.duelId ? duels.get(connection.duelId) : undefined;
   const me = connection.playerId;
 
-  // A finished duel doesn't hold you: searching again or starting a new duel simply leaves it.
+  // A finished duel doesn't hold you: searching again or starting a new duel simply leaves it. (Your teammate
+  // sees you've gone, so they don't wait for you to "Play again together".)
   if (duel && duel.room.isOver && ["queue", "create", "join"].includes(message.type)) {
     duel.sockets.delete(me ?? "");
     detach(connection);
+    if (me) duel.room.setConnected(me, false);
+    broadcast(duel);
   } else if (duel && ["queue", "create", "join"].includes(message.type)) {
     throw new DuelError("Finish or leave your current duel first.");
   }
@@ -271,7 +305,9 @@ async function handle(connection: Connection, message: DuelClientMessage) {
       leaveQueue(connection);
       // One search per account: searching in a second tab replaces the first one.
       for (const queue of queues.values()) {
-        for (const other of queue.filter((search) => search.userId === user.id)) {
+        for (const search of queue) {
+          const other = search.members.find((member) => member.userId === user.id);
+          if (!other) continue;
           leaveQueue(other.connection);
           send(other.connection, { type: "closed", message: "You started searching in another tab." });
         }
@@ -281,21 +317,14 @@ async function handle(connection: Connection, message: DuelClientMessage) {
         getAvatar(user.id),
       ]);
       if (connection.socket.readyState !== connection.socket.OPEN) return; // left while we looked the rating up
-      const search: Search = {
+      return enqueue({
         key: connection.key,
-        connection,
         mode: message.mode,
         ranked: message.ranked,
-        name: accountName(user),
-        avatar,
-        userId: user.id,
+        members: [{ connection, name: accountName(user), avatar, userId: user.id, rating }],
         rating,
         since: Date.now(),
-      };
-      connection.search = search;
-      const key = queueKey(message.mode, message.ranked);
-      queues.set(key, [...(queues.get(key) ?? []), search]);
-      return matchQueue(key);
+      });
     }
     case "cancelQueue":
       return leaveQueue(connection);
@@ -380,7 +409,46 @@ async function handle(connection: Connection, message: DuelClientMessage) {
     case "guess":
       duel.room.guess(me, { lat: message.lat, lng: message.lng }, Date.now());
       return afterChange(duel);
+    case "playAgain":
+      return playAgainTogether(duel, me);
   }
+}
+
+// "Play again together" (public 2 vs 2, after the end). Everyone sees who wants to; once the whole team does, the
+// team leaves this duel and searches as a pair: same teammate, new opponents.
+async function playAgainTogether(duel: Duel, me: string) {
+  const team = duel.room.votePlayAgain(me);
+  broadcast(duel);
+  if (!team) return;
+  const { mode, ranked } = duel.room;
+  const ratings = await Promise.all(
+    team.map((member) => (ranked && member.userId ? getDuelRating(member.userId, mode) : Promise.resolve(START_RATING))),
+  );
+  // Still all here after looking the ratings up? (Someone may have closed the tab, or searched on their own.)
+  const members = team.map((member, index) => ({ ...member, rating: ratings[index], connection: duel.sockets.get(member.id) }));
+  if (members.some(({ connection }) => !connection || connection.socket.readyState !== connection.socket.OPEN || connection.duelId !== duel.room.id)) {
+    return;
+  }
+  for (const member of members) {
+    duel.sockets.delete(member.id);
+    detach(member.connection!);
+    duel.room.setConnected(member.id, false);
+  }
+  broadcast(duel);
+  enqueue({
+    key: members.map((member) => member.connection!.key).join("+"),
+    mode,
+    ranked,
+    members: members.map((member) => ({
+      connection: member.connection!,
+      name: member.name,
+      avatar: member.avatar,
+      userId: member.userId,
+      rating: member.rating,
+    })),
+    rating: Math.round(ratings.reduce((total, rating) => total + rating, 0) / ratings.length),
+    since: Date.now(),
+  });
 }
 
 // ---------- Connections ----------

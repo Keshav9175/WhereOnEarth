@@ -30,6 +30,8 @@ export const duelClientMessageSchema = z.discriminatedUnion("type", [
   // Come back after a refresh or a lost connection (the secret token proves it's you).
   z.object({ type: z.literal("rejoin"), duelId: z.string().min(1).max(60), token: z.string().min(10).max(100) }),
   z.object({ type: z.literal("leave") }),
+  // After a public 2 vs 2: search again WITH the same teammate (both must press it) for new opponents.
+  z.object({ type: z.literal("playAgain") }),
   z.object({ type: z.literal("pin"), ...point }),
   z.object({ type: z.literal("guess"), ...point }),
 ]);
@@ -48,6 +50,7 @@ export type DuelPlayer = {
   connected: boolean;
   left: boolean; // gave up / lost connection for good — their team plays on without them
   guessed: boolean; // in the current round
+  playAgain: boolean; // after a public 2 vs 2: pressed "Play again together"
 };
 
 export type DuelGuess = Coordinates & { playerId: string; distanceKm: number; score: number };
@@ -94,7 +97,8 @@ export type DuelView = {
 };
 
 export type DuelServerMessage =
-  | { type: "queued"; mode: DuelMode; ranked: boolean; searching: number; rating: number | null }
+  // `partner`: the teammate searching WITH you ("Play again together"), or null when searching on your own.
+  | { type: "queued"; mode: DuelMode; ranked: boolean; searching: number; rating: number | null; partner: string | null }
   | { type: "seat"; duelId: string; token: string }
   | { type: "state"; view: DuelView; serverNow: number }
   | { type: "error"; message: string }

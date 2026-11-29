@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, Home, LoaderCircle, RotateCcw, Swords, TrendingDown, TrendingUp } from "lucide-react";
+import { Check, Crown, Home, LoaderCircle, RotateCcw, Swords, TrendingDown, TrendingUp, Users, UserX } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { GLASS_BUTTON, GLASS_CARD, GLASS_PRIMARY_BUTTON } from "@/components/ui/glass";
@@ -131,9 +131,46 @@ export function DuelRoundCard({ view, clockOffset }: { view: DuelView; clockOffs
   );
 }
 
-// The end: who won, final health, and (ranked) the rating change.
-export function DuelFinal({ view, onPlayAgain }: { view: DuelView; onPlayAgain: (() => void) | null }) {
-  const { ours, theirs } = sides(view);
+// Public 2 vs 2, after the end: what your teammate chose — gone, wants to play again, or still deciding.
+function TeammateStatus({ teammate, here, youVoted }: { teammate: DuelPlayer; here: boolean; youVoted: boolean }) {
+  const line = "flex min-w-0 items-center gap-1.5 text-sm compact:text-xs";
+  const name = <strong className="truncate">{teammate.name}</strong>;
+  if (!here) {
+    return (
+      <p className={`${line} text-rose-200`}>
+        <UserX aria-hidden="true" className="size-4 shrink-0" /> {name} left
+      </p>
+    );
+  }
+  if (teammate.playAgain) {
+    return (
+      <p className={`${line} text-emerald-200`}>
+        <Check aria-hidden="true" className="size-4 shrink-0" /> {name} wants to play again
+      </p>
+    );
+  }
+  return (
+    <p className={`${line} text-white/75`}>
+      <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" /> {youVoted ? <>Waiting for {name}…</> : <>{name} is deciding…</>}
+    </p>
+  );
+}
+
+// The end: who won, final health, and (ranked) the rating change. Public 2 vs 2: play again with the same teammate.
+export function DuelFinal({
+  view,
+  onPlayAgain,
+  onPlayAgainTogether,
+}: {
+  view: DuelView;
+  onPlayAgain: (() => void) | null;
+  onPlayAgainTogether: (() => void) | null;
+}) {
+  const { ours, theirs, ourPlayers } = sides(view);
+  const teammate = onPlayAgainTogether ? (ourPlayers.find((player) => player.id !== view.you) ?? null) : null;
+  const teammateHere = teammate !== null && teammate.connected && !teammate.left;
+  const youVoted = view.players.find((player) => player.id === view.you)?.playAgain ?? false;
+  const together = teammate !== null && teammateHere && onPlayAgainTogether !== null;
   const won = view.winner === ours;
   const draw = view.winner === "draw";
   const change = view.ratingChanges?.[view.you];
@@ -182,9 +219,27 @@ export function DuelFinal({ view, onPlayAgain }: { view: DuelView; onPlayAgain: 
           </p>
         ))}
 
-      <div className="grid w-full grid-cols-2 gap-2 compact:basis-full">
+      {teammate && <TeammateStatus teammate={teammate} here={teammateHere} youVoted={youVoted} />}
+
+      {/* Small screens: the three buttons share one row, so the card stays slim. */}
+      <div className={`grid w-full grid-cols-2 gap-2 compact:basis-full ${together ? "compact:grid-cols-3" : ""}`}>
+        {together && (
+          <button
+            type="button"
+            onClick={onPlayAgainTogether}
+            disabled={youVoted}
+            aria-busy={youVoted}
+            className={`${GLASS_PRIMARY_BUTTON} ${slimButton} col-span-2 min-w-0 compact:col-span-1`}
+          >
+            {youVoted ? <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" /> : <Users aria-hidden="true" className="size-4 shrink-0" />}
+            {/* Small screens: short words (the line above already names your teammate). */}
+            <span className="truncate compact:hidden">{youVoted ? `Waiting for ${teammate.name}…` : `Play again with ${teammate.name}`}</span>
+            <span className="hidden truncate compact:inline">{youVoted ? "Waiting…" : "Play again"}</span>
+          </button>
+        )}
         {onPlayAgain && (
-          <button type="button" onClick={onPlayAgain} className={`${GLASS_PRIMARY_BUTTON} ${slimButton}`}>
+          // With a teammate to play again with, this is the other choice: a new duel (and a new teammate).
+          <button type="button" onClick={onPlayAgain} className={`${together ? GLASS_BUTTON : GLASS_PRIMARY_BUTTON} ${slimButton}`}>
             <RotateCcw aria-hidden="true" className="size-4" /> Find another duel
           </button>
         )}

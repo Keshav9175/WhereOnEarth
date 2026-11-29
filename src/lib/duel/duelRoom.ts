@@ -61,6 +61,8 @@ export class DuelRoom {
   ratingChanges: Record<string, RatingChange> | null = null;
   readonly history: DuelRoundResult[] = [];
   private players = new Map<string, Player>();
+  // After a public 2 vs 2: who pressed "Play again together" (and is still here).
+  private playAgainVotes = new Set<string>();
   private locations: DuelLocation[] = [];
   private rounds: Round[] = [];
 
@@ -149,6 +151,21 @@ export class DuelRoom {
   setConnected(playerId: string, connected: boolean) {
     const player = this.players.get(playerId);
     if (player && !player.left) player.connected = connected;
+    if (!connected) this.playAgainVotes.delete(playerId); // gone: can't play again together
+  }
+
+  // "Play again together" after a public 2 vs 2. Returns the whole team (to search together for new opponents)
+  // once every teammate wants to, otherwise null. A teammate who has gone can't be waited for: the player then
+  // looks for a new duel on their own.
+  votePlayAgain(playerId: string): { id: string; name: string; avatar: AvatarRef | null; userId: string | null }[] | null {
+    const player = this.players.get(playerId);
+    if (!player || player.left || !player.connected) throw new DuelError("You're not in this duel.");
+    if (this.phase !== "final") throw new DuelError("The duel isn't over yet.");
+    if (this.mode !== "2v2" || this.code) throw new DuelError("Playing again together is for 2 vs 2 searches.");
+    this.playAgainVotes.add(playerId);
+    const team = [...this.players.values()].filter((member) => member.team === player.team);
+    if (!team.every((member) => member.connected && !member.left && this.playAgainVotes.has(member.id))) return null;
+    return team.map(({ id, name, avatar, userId }) => ({ id, name, avatar, userId }));
   }
 
   switchTeam(playerId: string) {
@@ -277,9 +294,13 @@ export class DuelRoom {
       this.players.delete(playerId);
       return { disband: playerId === this.hostId };
     }
-    // Going after the end (Home, "Find another duel", closing the tab) changes nothing: marking them as
-    // left would make the winner's screen say the opponent left, as if it had been a forfeit.
-    if (this.phase === "final") return { disband: false };
+    // Going after the end (Home, "Find another duel", closing the tab) doesn't change the result: marking them as
+    // left would make the winner's screen say the opponent left, as if it had been a forfeit. They're just not
+    // here any more — which their teammate sees (they can't play again together).
+    if (this.phase === "final") {
+      this.setConnected(playerId, false);
+      return { disband: false };
+    }
     player.left = true;
     player.connected = false;
     this.currentRound?.pins.delete(playerId);
@@ -316,6 +337,7 @@ export class DuelRoom {
       connected: player.connected,
       left: player.left,
       guessed: inRound ? round.guesses.has(player.id) : false,
+      playAgain: this.playAgainVotes.has(player.id),
     }));
     const yourGuess = inRound ? round.guesses.get(playerId) : undefined;
 

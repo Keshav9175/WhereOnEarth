@@ -42,11 +42,12 @@ type DuelMatchProps = {
   send: (message: DuelClientMessage) => void;
   onLeave: () => void;
   onPlayAgain: (() => void) | null;
+  onPlayAgainTogether: (() => void) | null;
   error: string | null;
 };
 
 // The duel itself: intro → rounds (Street View + guess map) → round results → the final result.
-export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, error }: DuelMatchProps) {
+export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, onPlayAgainTogether, error }: DuelMatchProps) {
   const guessing = view.phase === "round" && view.yourGuess === null;
   // This round's pin before pressing Guess. Cleared when a new round starts.
   const [draft, setDraft] = useState<{ round: number; point: Coordinates } | null>(null);
@@ -92,7 +93,11 @@ export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, error
     mapBox = "inset-0";
   } else if (view.phase === "final" && view.history.length > 0) {
     // Small screens: the final card is slim (DuelFinal), so the pins only need to stay clear of a little.
-    const fitPadding = isCompactScreen() ? { top: 90, right: 28, bottom: 150, left: 28 } : { top: 150, right: 60, bottom: 340, left: 60 };
+    // (A public 2 vs 2 card also shows your teammate's choice: a line taller.)
+    const together = onPlayAgainTogether !== null;
+    const fitPadding = isCompactScreen()
+      ? { top: 90, right: 28, bottom: together ? 175 : 150, left: 28 }
+      : { top: 150, right: 60, bottom: together ? 400 : 340, left: 60 };
     mapView = { mode: "party", rounds: view.history.map((result) => toMapRound(view, result)), fitPadding };
     mapBox = "inset-0";
   }
@@ -143,7 +148,7 @@ export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, error
 
       {view.phase === "intro" && <DuelIntro view={view} clockOffset={clockOffset} />}
       {view.phase === "results" && <DuelRoundCard view={view} clockOffset={clockOffset} />}
-      {view.phase === "final" && <DuelFinal view={view} onPlayAgain={onPlayAgain} />}
+      {view.phase === "final" && <DuelFinal view={view} onPlayAgain={onPlayAgain} onPlayAgainTogether={onPlayAgainTogether} />}
 
       {error && (
         <p role="alert" className={`${GLASS} absolute top-36 left-1/2 z-[650] -translate-x-1/2 px-4 py-2 text-sm text-red-200`}>
