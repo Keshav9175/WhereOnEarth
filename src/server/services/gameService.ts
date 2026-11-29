@@ -14,6 +14,7 @@ type SampledLocation = {
   lat: number;
   lng: number;
   country: string;
+  countryCode?: string | null;
 };
 
 // Who is starting the game: a signed-in player (userId) or a guest browser (guestId).
@@ -99,6 +100,7 @@ export async function createGame(owner: GameOwner, map: GameMap = findMap(DEFAUL
       locationId: location._id,
       answer: { lat: location.lat, lng: location.lng },
       country: location.country,
+      countryCode: location.countryCode ?? null,
     })),
   });
 }

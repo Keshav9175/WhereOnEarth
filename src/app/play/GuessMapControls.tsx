@@ -8,7 +8,7 @@ const BUTTON =
   "grid size-8 cursor-pointer place-items-center rounded-full text-white transition-colors hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-white";
 
 // The map-size toolbar (wide screens only), like WorldGuessr. It sits in the map's bottom-right corner, next
-// to Google's zoom buttons: the map grows up and to the left, so this corner never moves and the buttons stay
+// to our zoom buttons (MapZoomControls): the map grows up and to the left, so this corner never moves and the buttons stay
 // under the mouse (a second quick click can't land on the map and drop a pin by accident). The buttons:
 // bigger (the map grows up and to the left), smaller, and pin = keep the map open even without hovering.
 // It sits INSIDE the map box, so hovering it keeps the map open and clicks on it never place a pin.

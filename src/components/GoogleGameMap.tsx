@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadGoogleLibrary } from "@/lib/google/mapsLoader";
+import { MapZoomControls } from "./MapZoomControls";
 import { resultMapPadding } from "@/lib/compactScreen";
 import { useMapStyle } from "@/lib/map/mapStyle";
 import type { AvatarRef } from "@/lib/avatars/mascots";
@@ -50,6 +51,9 @@ const WORLD_VIEW = { center: { lat: 20, lng: 0 }, zoom: 1 };
 const LINE_COLOR = "#5b21b6";
 // Rotated phones (our own touch handling): how far a finger may move and still count as a tap.
 const TAP_SLOP_PX = 10;
+// The +/− buttons' range: the whole world (the map's minZoom) to street level.
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 20;
 
 type Libraries = {
   Polyline: typeof google.maps.Polyline;
@@ -141,6 +145,7 @@ export function GoogleGameMap({ view, className = "", yourAvatar = null }: { vie
   const mapStyle = useMapStyle();
   const mapStyleRef = useRef(mapStyle);
   const [ready, setReady] = useState(false);
+  const [zoom, setZoom] = useState<number | null>(null);
   // A broken map (see watchKeyRefusal) shows our message and is never drawn on, instead of crashing the page.
   const [error, setError] = useState<string | null>(() => (keyRefused ? KEY_REFUSED_MESSAGE : null));
 
@@ -177,12 +182,13 @@ export function GoogleGameMap({ view, className = "", yourAvatar = null }: { vie
         const forcedLandscape = window.matchMedia(FORCED_LANDSCAPE_QUERY);
         const map = new GoogleMap(container, {
           ...WORLD_VIEW,
-          minZoom: 1,
+          minZoom: MIN_ZOOM,
           mapId: MAP_ID,
           // Start in the player's saved style, so the map doesn't flash the plain style first.
           mapTypeId: mapStyleRef.current,
+          // Our own +/− (MapZoomControls below) instead of Google's.
           disableDefaultUI: true,
-          zoomControl: true,
+          zoomControl: false,
           clickableIcons: false, // clicking a shop or landmark mustn't open Google's info box
           // Google Maps calculates pointer positions incorrectly beneath a rotated CSS ancestor.
           // In forced-landscape portrait mode, use our inverse-rotation pointer adapter below.
@@ -201,6 +207,9 @@ export function GoogleGameMap({ view, className = "", yourAvatar = null }: { vie
 
         mapRef.current = map;
         libsRef.current = { Polyline, AdvancedMarkerElement, LatLngBounds, event };
+        // The +/− buttons grey out at the closest / furthest zoom.
+        map.addListener("zoom_changed", () => setZoom(map.getZoom() ?? null));
+        setZoom(map.getZoom() ?? null);
 
         // Fingers currently on the map (screen position by pointer id). One finger drags or taps,
         // two fingers pinch-zoom. A gesture that ever moved (or pinched) never places a pin.
@@ -375,18 +384,11 @@ export function GoogleGameMap({ view, className = "", yourAvatar = null }: { vie
     overlaysRef.current.forEach((overlay) => overlay.remove());
     overlaysRef.current = [];
 
-    // A panel covers the right side (party final standings): move the +/− buttons to the left so they stay usable.
-    // Guessing: a crosshair cursor. Only applied when they change (setOptions makes Google lay its controls out again).
-    const panelOnRight = shown.mode === "party" && (shown.fitPadding?.right ?? 0) > 100;
-    const options = `${panelOnRight}|${shown.mode === "guess"}`;
+    // Guessing: a crosshair cursor. Only applied when it changes (setOptions makes Google lay its controls out again).
+    const options = String(shown.mode === "guess");
     if (options !== appliedOptionsRef.current) {
       appliedOptionsRef.current = options;
-      map.setOptions({
-        zoomControlOptions: {
-          position: panelOnRight ? google.maps.ControlPosition.LEFT_BOTTOM : google.maps.ControlPosition.RIGHT_BOTTOM,
-        },
-        draggableCursor: shown.mode === "guess" ? "crosshair" : null,
-      });
+      map.setOptions({ draggableCursor: shown.mode === "guess" ? "crosshair" : null });
     }
 
     const addPin = (position: Coordinates, svg: string, title: string, zIndex: number, opacity = 1, drop = false) => {
@@ -498,9 +500,25 @@ export function GoogleGameMap({ view, className = "", yourAvatar = null }: { vie
     if (fit) requestAnimationFrame(() => requestAnimationFrame(() => fitRef.current?.()));
   }, [ready, overlayKey, error]);
 
+  // A panel covers the map's right side (party final standings): the +/− go bottom-left so they stay usable.
+  const panelOnRight = view.mode === "party" && (view.fitPadding?.right ?? 0) > 100;
+  const changeZoom = (step: number) => {
+    const map = mapRef.current;
+    if (map) map.setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (map.getZoom() ?? MIN_ZOOM) + step)));
+  };
+
   return (
     <div className={`relative h-full w-full ${className}`}>
       <div ref={containerRef} className="h-full w-full" aria-label="World map" />
+      {ready && !error && view.mode !== "hidden" && (
+        <MapZoomControls
+          onZoomIn={() => changeZoom(1)}
+          onZoomOut={() => changeZoom(-1)}
+          canZoomIn={(zoom ?? MIN_ZOOM) < MAX_ZOOM}
+          canZoomOut={(zoom ?? MIN_ZOOM) > MIN_ZOOM}
+          side={panelOnRight ? "left" : "right"}
+        />
+      )}
       {error && (
         <p role="alert" className="absolute inset-0 grid place-items-center bg-slate-900/80 p-4 text-center text-sm text-white">
           {error}

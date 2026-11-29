@@ -61,6 +61,15 @@ describe("toPublicGame", () => {
     expect(toPublicGame(makeGame(rounds)).currentPanorama).toEqual({ lat: 35.66, lng: 139.7 });
   });
 
+  it("reveals a round's country code (for its flag) only once it's guessed", () => {
+    const rounds = FIVE_ROUNDS.map((round, index) => ({ ...round, countryCode: ["FR", "JP", "BR", "IS", "KE"][index] }));
+    rounds[0] = { ...rounds[0], guess: { lat: 48.85, lng: 2.35 }, distanceKm: 3.1, score: 4992 };
+    const view = toPublicGame(makeGame(rounds));
+    expect(view.rounds.map((round) => round.countryCode)).toEqual(["FR", null, null, null, null]);
+    // Games saved before country codes were stored have none: no flag, nothing breaks.
+    expect(toPublicGame(makeGame(FIVE_ROUNDS)).rounds[0].countryCode).toBeNull();
+  });
+
   it("reveals only the rounds that have been guessed", () => {
     const rounds = [...FIVE_ROUNDS];
     rounds[0] = { ...rounds[0], guess: { lat: 48.85, lng: 2.35 }, distanceKm: 3.1, score: 4992 };

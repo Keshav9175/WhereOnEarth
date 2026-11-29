@@ -5,6 +5,7 @@ import type { Coordinates } from "@/types/geo";
 export type StoredRound = {
   answer: Coordinates;
   country: string;
+  countryCode?: string | null; // games saved before codes were stored have none
   guess?: Coordinates | null;
   distanceKm?: number | null;
   score?: number | null;
@@ -25,6 +26,8 @@ export type PublicRound = {
   // The true answer is revealed ONLY after the round has been guessed.
   answer: Coordinates | null;
   country: string | null;
+  // ISO code ("FR") for the flag on the results — part of the answer, so also only after guessing.
+  countryCode: string | null;
   distanceKm: number | null;
   score: number | null;
 };
@@ -55,6 +58,7 @@ export function toPublicGame(game: StoredGame): PublicGame {
       guess: round.guess ? { lat: round.guess.lat, lng: round.guess.lng } : null,
       answer: guessed ? { lat: round.answer.lat, lng: round.answer.lng } : null,
       country: guessed ? round.country : null,
+      countryCode: guessed ? (round.countryCode ?? null) : null,
       distanceKm: round.distanceKm ?? null,
       score: round.score ?? null,
     };

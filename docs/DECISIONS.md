@@ -742,3 +742,24 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
   10 minutes per server process. World games and duels put `$sample` first (MongoDB then jumps to random documents
   instead of reading the whole collection); country / continent / tag maps keep the indexed `$match` first.
 - **Status:** Accepted (2026-11-29).
+
+## D-042 — Single-player results redesigned: map left, results right; our own zoom buttons
+- **Context:** owner (2026-11-29): on phones the final score showed a thin map strip on top and the score below; the
+  results looked AI-generated (web and phone). Score on the right, map on the left; phones designed for phones. Also:
+  Google's +/− buttons were too big on phones and didn't match the game.
+- **Layout (`SUMMARY_MAP_BOX` + `GameSummary`):** map left, results right everywhere wide — phones on their side and
+  short wide windows (`short-wide:`) 70 / 30 (the panel at least 15rem), wide screens (`lg:`) a 26rem panel; tall
+  narrow screens keep map on top, results underneath. (`short-wide:` rules come after `lg:` in the built CSS, so they
+  win where both apply.) The top bar's score pill is hidden on the results (the panel shows it).
+- **Results panel:** dropped the "hero metric" template (a "Final score" label over a huge number + a three-stat strip
+  that repeated the score). Now: the score, "of 25,000 · {title}", and a five-part track — one segment per round,
+  filled by its score, the best round amber, the others dimmed while one round is on the map (fills grow in once).
+  Round rows: a blue numbered badge like the round's pin, the country's FLAG, the distance (m / km), the score (best in
+  amber); tap = show it on the map. Play again / Home stay at the bottom; phones hide the rating line, hint and key.
+  The map key now shows the real location as the RED flag (it still said green since D-037).
+- **Flags:** new games store each round's `countryCode`; it's revealed only after the round is guessed, like the
+  country (tested). Older games show no flag.
+- **Zoom:** `MapZoomControls` replaces Google's zoom control on every game map (dark, thin-bordered like the game's
+  other map buttons, smaller on `compact:` screens; − greys out at the whole-world view; bottom-left when a panel
+  covers the map's right side).
+- **Status:** Accepted (2026-11-29).

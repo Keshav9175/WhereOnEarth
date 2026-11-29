@@ -19,6 +19,8 @@ const roundSchema = new Schema(
     locationId: { type: Schema.Types.ObjectId, ref: "Location", required: true },
     answer: { type: coordinatesSchema, required: true },
     country: { type: String, required: true },
+    // ISO code ("FR") for the flag on the results screen. Games saved before it existed have none.
+    countryCode: { type: String, default: null },
     guess: { type: coordinatesSchema, default: null },
     distanceKm: { type: Number, min: 0, default: null },
     score: { type: Number, min: 0, max: MAX_SCORE, default: null },

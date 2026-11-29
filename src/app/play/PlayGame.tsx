@@ -14,7 +14,7 @@ import type { GameMap } from "@/lib/maps/catalog";
 import type { AvatarRef } from "@/lib/avatars/mascots";
 import { ExitGameButton } from "./ExitGameButton";
 import { MapSwitcher, type CountryChoice } from "./MapSwitcher";
-import { GameSummary } from "./GameSummary";
+import { GameSummary, SUMMARY_MAP_BOX } from "./GameSummary";
 import { GLASS, guessButtonClass, PRIMARY_BUTTON, RESULT_CARD, SECONDARY_BUTTON } from "./gameStyles";
 import { GuessMapControls } from "./GuessMapControls";
 import { useCollapseMapOnOutsideTap } from "./useCollapseMapOnOutsideTap";
@@ -170,8 +170,8 @@ export function PlayGame({ map, countryMaps, avatar }: PlayGameProps) {
       g && answer ? [{ roundNumber, guess: g, answer }] : [],
     );
     mapView = { mode: "summary", rounds, focusedRound };
-    // Phones: top part of the screen; wide screens: everything right of the 27rem results panel.
-    mapBox = "inset-x-0 top-0 h-[44%] lg:left-[27rem] lg:h-full";
+    // The map on the left, the results panel (GameSummary) on the right — or on top of it on tall narrow screens.
+    mapBox = SUMMARY_MAP_BOX;
   } else if (game?.currentPanorama) {
     mapView = { mode: "guess", guess, onGuessChange: setGuess };
     // Bottom-right, above the Guess button, 4rem from the right edge where Google's own Street View
@@ -322,7 +322,8 @@ export function PlayGame({ map, countryMaps, avatar }: PlayGameProps) {
           </div>
           <MapSwitcher current={map} countryMaps={countryMaps} inProgress={game !== null && !isFinished} />
         </div>
-        {game && (
+        {/* Not on the final results: the panel on the right shows the score (this pill would sit on top of it). */}
+        {game && !(isFinished && !result) && (
           <p
             className={`mobile-game-score ${GLASS} pointer-events-auto flex items-center gap-3 px-4 py-2.5 text-sm font-semibold sm:text-base`}
             aria-live="polite"
