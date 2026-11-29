@@ -17,6 +17,7 @@ import { MapSwitcher, type CountryChoice } from "./MapSwitcher";
 import { GameSummary } from "./GameSummary";
 import { GLASS, guessButtonClass, PRIMARY_BUTTON, RESULT_CARD, SECONDARY_BUTTON } from "./gameStyles";
 import { GuessMapControls } from "./GuessMapControls";
+import { useCollapseMapOnOutsideTap } from "./useCollapseMapOnOutsideTap";
 import { useGuessMapExpansion } from "./useGuessMapExpansion";
 import { useGuessMapSize } from "./useGuessMapSize";
 
@@ -131,6 +132,7 @@ export function PlayGame({ map, countryMaps, avatar }: PlayGameProps) {
         return;
       }
       const data = (await response.json()) as { round: PublicRound; game: PublicGame };
+      setMobileMapExpanded(false); // phones: the next round starts with the small map again
       setResult(data.round);
       showGame(data.game);
     } catch {
@@ -147,21 +149,8 @@ export function PlayGame({ map, countryMaps, avatar }: PlayGameProps) {
 
   const isFinished = game !== null && game.currentPanorama === null;
   const guessing = Boolean(game?.currentPanorama) && result === null;
-  useEffect(() => {
-    if (!guessing) return;
-    const phoneLayout = window.matchMedia(
-      "(max-width: 480px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) and (orientation: landscape)",
-    );
-    const collapseOnOutsideTap = (event: PointerEvent) => {
-      if (!phoneLayout.matches || !mobileMapExpanded) return;
-      if (event.target instanceof Node && !mapBoxRef.current?.contains(event.target)) {
-        setMobileMapExpanded(false);
-      }
-    };
-
-    document.addEventListener("pointerdown", collapseOnOutsideTap, true);
-    return () => document.removeEventListener("pointerdown", collapseOnOutsideTap, true);
-  }, [guessing, mobileMapExpanded]);
+  // Phones: tapping outside the opened map (but not on Guess) closes it again.
+  useCollapseMapOnOutsideTap(guessing && mobileMapExpanded, () => setMobileMapExpanded(false), mapBoxRef, guessButtonRef);
   const mapHovered = useGuessMapExpansion(guessing, mapBoxRef, guessButtonRef);
   const mapSize = useGuessMapSize(mapHovered);
   const roundLabel = result

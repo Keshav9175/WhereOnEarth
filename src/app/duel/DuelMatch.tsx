@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Check, MapPin } from "lucide-react";
 import { GoogleGameMap, type GameMapView, type PartyMapRound } from "@/components/GoogleGameMap";
 import { StreetViewPanorama } from "@/components/StreetViewPanorama";
@@ -9,6 +9,7 @@ import { isCompactScreen } from "@/lib/compactScreen";
 import type { Coordinates } from "@/types/geo";
 import { GLASS, GUESSED_STATUS, GUESSED_TEXT, guessButtonClass } from "../play/gameStyles";
 import { GuessMapControls } from "../play/GuessMapControls";
+import { useCollapseMapOnOutsideTap } from "../play/useCollapseMapOnOutsideTap";
 import { useGuessMapExpansion } from "../play/useGuessMapExpansion";
 import { useGuessMapSize } from "../play/useGuessMapSize";
 import { DuelHud } from "./DuelHud";
@@ -64,15 +65,8 @@ export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, onPla
   const mapHovered = useGuessMapExpansion(guessing, mapBoxRef, guessButtonRef);
   const mapSize = useGuessMapSize(mapHovered);
 
-  // Phones: tapping outside the opened map closes it again.
-  useEffect(() => {
-    if (!guessing || !mobileMapExpanded) return;
-    const collapse = (event: PointerEvent) => {
-      if (event.target instanceof Node && !mapBoxRef.current?.contains(event.target)) setMobileMapExpanded(false);
-    };
-    document.addEventListener("pointerdown", collapse, true);
-    return () => document.removeEventListener("pointerdown", collapse, true);
-  }, [guessing, mobileMapExpanded]);
+  // Phones: tapping outside the opened map (but not on Guess) closes it again.
+  useCollapseMapOnOutsideTap(guessing && mobileMapExpanded, () => setMobileMapExpanded(false), mapBoxRef, guessButtonRef);
 
   function placePin(point: Coordinates) {
     setDraft({ round: view.roundNumber, point });
@@ -137,7 +131,11 @@ export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, onPla
             <button
               type="button"
               disabled={!pin}
-              onClick={() => pin && send({ type: "guess", lat: pin.lat, lng: pin.lng })}
+              onClick={() => {
+                if (!pin) return;
+                send({ type: "guess", lat: pin.lat, lng: pin.lng });
+                setMobileMapExpanded(false); // phones: back to the small map once the guess is sent
+              }}
               className={guessButtonClass(pin !== null)}
             >
               <MapPin aria-hidden="true" className="size-5" /> Guess
