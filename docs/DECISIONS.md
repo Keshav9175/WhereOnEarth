@@ -660,3 +660,28 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
   scores + damage + a thin bar), and the result maps keep less room free around the pins there (`resultMapPadding`).
   Checked in a 390 × 700 phone frame: the card is one row at the bottom and both pins and the line are visible.
 - **Status:** Accepted (2026-11-29).
+
+## D-038 — A new game always starts fresh; phone fixes for duels, the guess map, the menu; one sign-up screen
+- **Context:** owner reports (2026-11-29): after a duel won because the opponent left, Home → a new duel showed the same
+  Victory screen again. Plus phone fixes: tap the small map to open it, duel health in the colours of wide screens and
+  above the clock, a smaller duel result card, a Menu instead of the wrapped tabs, and username + mascot on one screen.
+- **Why the old result came back (two causes, both fixed):**
+  1. Cache Components keeps a left page alive (React `<Activity>`) and shows the SAME page, state and all, when you come
+     back. `FreshEachVisit` (`src/components/FreshEachVisit.tsx`) keys the page on `useRouter().bfcacheId`: a fresh
+     visit (link / `router.push`) starts over, the browser's Back / Forward still restore. Used by `/duel` and `/play`
+     (single player had the same flaw: Home → Singleplayer showed the last summary). Party mode keeps its state on
+     purpose (a party lives on after a game) and every way out of it really leaves.
+  2. The tab's duel seat (`sessionStorage`) outlived the duel, so the next duel page rejoined the finished one (kept
+     2 minutes by the server). `useDuelSocket` now forgets the seat as soon as the duel is final, and a seat left over
+     from an earlier visit that can't be rejoined starts the new search instead of showing "That duel has ended."
+- **Also:** leaving after the end (Home, "Find another duel", closing the tab) no longer marks you as left
+  (`DuelRoom.removePlayer`), so the winner's screen doesn't change to "Your opponent left the duel." (tested).
+- **Phones:** the duel HUD shows the coloured health bars beside the clock (the `compact:` variant makes them slimmer;
+  the plain glass "You / Them" strip under the clock is gone). The final card is slim on small screens, like the round
+  cards, and the map keeps less room around the pins. A tap on the small guess map opens it (`.mobile-map-tap` in
+  `GuessMapControls`, single player + duels + party); the first tap doesn't drop a pin. On small screens the tabs
+  become a Menu button (`NavMenu` in `NavBar.tsx`) with the same pages in a dropdown; the tab-only phone CSS now targets
+  `.nav-pills`. The rotated phone layout (D-035) is unchanged.
+- **Sign-up:** `/choose-username` asks for the username AND the mascot (or an upload) on one screen, then goes straight
+  to the first game. Email players chose their username in the sign-up form, so they keep the separate mascot screen.
+- **Status:** Accepted (2026-11-29).
