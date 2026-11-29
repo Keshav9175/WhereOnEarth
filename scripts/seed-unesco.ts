@@ -98,7 +98,8 @@ async function main() {
             landmark: site.name,
             unescoId: site.whsId,
           },
-          $addToSet: { tags: "unesco" },
+          // "famous" puts it on the Famous places map (with the tourist places from seed-landmarks.ts).
+          $addToSet: { tags: { $each: ["unesco", "famous"] } },
         },
         { upsert: true },
       );

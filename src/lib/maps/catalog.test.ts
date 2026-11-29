@@ -56,9 +56,9 @@ describe("continentFromNaturalEarth", () => {
 });
 
 describe("tag maps", () => {
-  it("Famous places draws from UNESCO sites and is listed", async () => {
+  it("Famous places draws from the famous sights (UNESCO sites + tourist places) and is listed", async () => {
     const { FAMOUS_MAP_ID, LISTED_MAPS } = await import("./catalog");
-    expect(findMap(FAMOUS_MAP_ID)).toMatchObject({ tag: "unesco", hidden: false });
+    expect(findMap(FAMOUS_MAP_ID)).toMatchObject({ tag: "famous", hidden: false });
     expect(LISTED_MAPS.some((map) => map.id === FAMOUS_MAP_ID)).toBe(true);
   });
 

@@ -88,7 +88,7 @@ function WorldCard({ map, stats }: { map: GameMap; stats: MapStats }) {
 
 const FLAGS_PER_CARD = 7;
 
-// Famous places (UNESCO World Heritage Sites): a highlight, so it sits right under World.
+// Famous places (famous tourist sights + UNESCO World Heritage Sites): a highlight, so it sits right under World.
 function FamousCard({ map, stats }: { map: GameMap; stats: MapStats }) {
   return (
     <Link
@@ -102,11 +102,11 @@ function FamousCard({ map, stats }: { map: GameMap; stats: MapStats }) {
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="text-xl font-bold">{map.name}</h2>
           <span className="rounded-full bg-sky-400/15 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
-            UNESCO
+            {stats.countries.length} countries
           </span>
         </div>
         <p className="text-sm text-white/70">
-          {map.description} {stats.locations.toLocaleString()} World Heritage Sites with Street View.
+          {map.description} {stats.locations.toLocaleString()} famous places with Street View.
         </p>
       </div>
       <div aria-hidden="true" className="flex flex-wrap items-center gap-1.5 text-lg sm:max-w-xs sm:justify-end">

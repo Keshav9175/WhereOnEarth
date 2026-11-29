@@ -20,7 +20,7 @@ export type GameMap = {
   // A continent map uses `continent`, a country map uses `countryCode` ("FR"); World uses neither.
   continent: Continent | null;
   countryCode: string | null;
-  // Tag maps draw only from locations carrying this tag (Location.tags): "unesco", "first-game".
+  // Tag maps draw only from locations carrying this tag (Location.tags): "famous", "first-game".
   tag: string | null;
   // Hidden maps are playable by link but not listed in the map library or the in-game picker.
   hidden: boolean;
@@ -28,7 +28,7 @@ export type GameMap = {
 
 export const DEFAULT_MAP_ID = "world";
 
-// Famous places: every UNESCO World Heritage Site that has Google Street View.
+// Famous places: every UNESCO World Heritage Site and famous tourist place that has Google Street View.
 export const FAMOUS_MAP_ID = "famous";
 
 // A brand-new player's first game: 18 hand-picked landmarks (like WorldGuessr's onboarding).
@@ -66,10 +66,11 @@ const FIXED_MAPS: Omit<GameMap, "countryCode" | "tag" | "hidden">[] = [
 const FAMOUS_MAP: GameMap = {
   id: FAMOUS_MAP_ID,
   name: "Famous places",
-  description: "UNESCO World Heritage Sites: wonders, old towns and natural treasures.",
+  description: "The world's famous sights: landmarks, wonders and every UNESCO World Heritage Site.",
   continent: null,
   countryCode: null,
-  tag: "unesco",
+  // "famous" = the UNESCO World Heritage Sites (seed-unesco.ts) + the famous tourist places (seed-landmarks.ts).
+  tag: "famous",
   hidden: false,
 };
 

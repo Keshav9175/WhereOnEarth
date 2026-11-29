@@ -19,6 +19,9 @@ const locationSchema = new Schema(
     landmark: { type: String, trim: true, default: null },
     // UNESCO World Heritage id (e.g. "600"), so re-running the UNESCO seed updates instead of duplicating.
     unescoId: { type: String, default: null },
+    // Wikidata id (e.g. "Q243" = Eiffel Tower) of a famous tourist place (scripts/seed-landmarks.ts), so re-running
+    // the seed skips places already saved.
+    wikidataId: { type: String, default: null },
   },
   { timestamps: true },
 );
