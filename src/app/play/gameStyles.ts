@@ -12,6 +12,13 @@ export const PRIMARY_BUTTON = `inline-flex cursor-pointer items-center justify-c
 
 // The Guess button "lights up" once a pin is on the map: dim grey glass before (nothing to guess yet),
 // the bright blue main button after. Busy ("Checking…") keeps the blue so it doesn't flicker grey.
+// "Guessed! Waiting for…" (duels, party): it replaces the Guess button, so it keeps the button's size and shape —
+// one line, cut off with "…" when the box is narrow (phones), instead of wrapping into a tall box.
+// Put the words in a <span className={GUESSED_TEXT}> so only they shrink, not the tick.
+export const GUESSED_STATUS =
+  "flex w-full min-w-0 items-center justify-center gap-2 rounded-xl bg-slate-950/60 px-5 py-2.5 font-semibold shadow-xl ring-1 ring-white/15 backdrop-blur-md";
+export const GUESSED_TEXT = "min-w-0 truncate";
+
 export function guessButtonClass(hasPin: boolean) {
   const base =
     "inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-bold transition-[background-color,color,box-shadow] duration-200 disabled:cursor-not-allowed focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white";

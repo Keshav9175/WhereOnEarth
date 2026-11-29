@@ -46,11 +46,12 @@ async function ChooseUsername({ searchParams }: PageProps) {
 export default function ChooseUsernamePage({ searchParams }: PageProps) {
   return (
     <PageShell>
-      <div className="grid flex-1 place-items-center pb-8">
-        <section className={`flex w-full max-w-md flex-col gap-6 p-6 sm:p-8 ${GLASS_PANEL}`}>
-          <div className="flex flex-col gap-2 text-center">
-            <h1 className="text-3xl font-bold">Choose your username and mascot</h1>
-            <p className="text-white/70">This is how other players see you: your name, and your picture on the map.</p>
+      {/* Wide but short screens (phones, shown sideways): a wider card with the name and the mascots side by side. */}
+      <div className="grid flex-1 place-items-center pb-8 short-wide:pb-0">
+        <section className={`flex w-full max-w-md flex-col gap-6 p-6 sm:p-8 ${GLASS_PANEL} short-wide:max-w-3xl short-wide:gap-3 short-wide:p-4`}>
+          <div className="flex flex-col gap-2 text-center short-wide:gap-1">
+            <h1 className="text-3xl font-bold short-wide:text-2xl">Choose your username and mascot</h1>
+            <p className="text-white/70 short-wide:text-sm">This is how other players see you: your name, and your picture on the map.</p>
           </div>
           {/* Reads the session and ?next (per-request data), so it sits inside Suspense. */}
           <Suspense fallback={<p className="text-center text-white/70">Loading…</p>}>

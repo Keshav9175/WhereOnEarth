@@ -7,7 +7,7 @@ import { StreetViewPanorama } from "@/components/StreetViewPanorama";
 import type { DuelClientMessage, DuelRoundResult, DuelView } from "@/lib/duel/protocol";
 import { isCompactScreen } from "@/lib/compactScreen";
 import type { Coordinates } from "@/types/geo";
-import { GLASS, guessButtonClass } from "../play/gameStyles";
+import { GLASS, GUESSED_STATUS, GUESSED_TEXT, guessButtonClass } from "../play/gameStyles";
 import { GuessMapControls } from "../play/GuessMapControls";
 import { useGuessMapExpansion } from "../play/useGuessMapExpansion";
 import { useGuessMapSize } from "../play/useGuessMapSize";
@@ -124,8 +124,9 @@ export function DuelMatch({ view, clockOffset, send, onLeave, onPlayAgain, error
           className={`mobile-guess-button ${mobileMapExpanded ? "mobile-guess-button-expanded" : ""} absolute right-16 bottom-10 left-3 z-10 sm:left-auto ${GROW_MOTION} ${mapSize.widthClass}`}
         >
           {view.yourGuess ? (
-            <p className={`${GLASS} flex items-center justify-center gap-2 px-4 py-2.5 font-semibold`} aria-live="polite">
-              <Check aria-hidden="true" className="size-5 text-emerald-300" /> Guessed! Waiting for the others…
+            <p className={GUESSED_STATUS} aria-live="polite">
+              <Check aria-hidden="true" className="size-5 shrink-0 text-emerald-300" />
+              <span className={GUESSED_TEXT}>Guessed! Waiting for the others…</span>
             </p>
           ) : (
             <button

@@ -13,6 +13,18 @@
   }
 }
 
+/* `short-wide:…` applies where the screen is WIDE but SHORT: phones in landscape — held sideways, or upright with
+   the whole app turned sideways (D-035; keep that part identical to FORCED_LANDSCAPE_QUERY in
+   src/lib/forcedLandscape.ts) — and short wide windows. Tall cards (sign in, sign up) go side by side there. */
+@custom-variant short-wide {
+  @media (max-height: 500px) and (pointer: coarse) and (orientation: landscape),
+    (max-width: 500px) and (pointer: coarse),
+    (max-width: 600px) and (pointer: coarse) and (orientation: portrait),
+    (min-width: 641px) and (max-height: 560px) {
+    @slot;
+  }
+}
+
 /* While the intro plays, drop the scrollbar and the space kept for it (scrollbar-gutter below),
    so the intro covers the window edge to edge. */
 html[data-intro="play"] {
@@ -261,7 +273,9 @@ body {
     max-width: 88vw;
   }
 
-  .mobile-guess-button > button {
+  /* The Guess button, and the "Guessed! Waiting…" line that replaces it: the same size. */
+  .mobile-guess-button > button,
+  .mobile-guess-button > p {
     min-height: 40px;
     padding: 0.5rem 0.65rem;
     font-size: 0.875rem;
@@ -363,7 +377,7 @@ body {
    Dynamic viewport units and the orientation media query update automatically on device rotation.
    Keep this query identical to FORCED_LANDSCAPE_QUERY (src/lib/forcedLandscape.ts): the maps switch
    their touch handling with it. No aspect-ratio test: toolbars showing/hiding change the height. */
-@media (max-width: 600px) and (pointer: coarse) and (orientation: portrait) {
+@media (max-width: 500px) and (pointer: coarse), (max-width: 600px) and (pointer: coarse) and (orientation: portrait) {
   /* The stage now lays out in landscape dimensions even though CSS viewport units still describe
      the physical portrait viewport. Use the corresponding swapped units for its floating map. */
   .mobile-game-map {
@@ -421,7 +435,7 @@ body {
 
 /* Every app route shares a landscape canvas on narrow portrait phones. This keeps the header and
    navigation in place when switching tabs; desktop, tablet, and native landscape remain untouched. */
-@media (max-width: 600px) and (pointer: coarse) and (orientation: portrait) {
+@media (max-width: 500px) and (pointer: coarse), (max-width: 600px) and (pointer: coarse) and (orientation: portrait) {
   html:has(.mobile-app-stage),
   body:has(.mobile-app-stage) {
     width: 100%;

@@ -26,7 +26,7 @@ export function ChooseAvatarForm({ next }: { next: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 short-wide:gap-2.5">
       <AvatarPicker value={choice} onChange={setChoice} />
       {error && (
         <p className={ERROR_TEXT} role="alert">

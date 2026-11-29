@@ -66,7 +66,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
   if (done) {
     return (
-      <div className="flex w-full flex-col gap-4" role="status">
+      <div className="flex w-full flex-col gap-4 short-wide:gap-2.5" role="status">
         <p className={SUCCESS_TEXT}>
           Your password has been changed. For safety, you&apos;ve been signed out everywhere.
         </p>
@@ -78,7 +78,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4 short-wide:gap-2.5">
       <label className={LABEL}>
         New password (at least 8 characters)
         <input

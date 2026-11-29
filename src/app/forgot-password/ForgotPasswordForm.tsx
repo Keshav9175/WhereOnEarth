@@ -47,7 +47,7 @@ export function ForgotPasswordForm() {
 
   if (sent) {
     return (
-      <div className="flex w-full flex-col gap-4" role="status">
+      <div className="flex w-full flex-col gap-4 short-wide:gap-2.5" role="status">
         <p className={SUCCESS_TEXT}>
           If an account exists for <strong>{email.trim()}</strong>, we&apos;ve emailed it a link to
           choose a new password. The link works for 1 hour.
@@ -64,7 +64,7 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4 short-wide:gap-2.5">
       <label className={LABEL}>
         Email
         <input

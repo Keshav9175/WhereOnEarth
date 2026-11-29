@@ -7,7 +7,7 @@ import { StreetViewPanorama } from "@/components/StreetViewPanorama";
 import { FORCED_LANDSCAPE_QUERY } from "@/lib/forcedLandscape";
 import type { ClientMessage, PartyView } from "@/lib/party/protocol";
 import type { Coordinates } from "@/types/geo";
-import { GLASS, PRIMARY_BUTTON, RESULT_CARD } from "../play/gameStyles";
+import { GLASS, GUESSED_STATUS, GUESSED_TEXT, PRIMARY_BUTTON, RESULT_CARD } from "../play/gameStyles";
 import { GuessMapControls } from "../play/GuessMapControls";
 import { useGuessMapExpansion } from "../play/useGuessMapExpansion";
 import { useGuessMapSize } from "../play/useGuessMapSize";
@@ -200,9 +200,11 @@ export function PartyGame({ view, send, onLeave, clockOffset, error, online, sta
       {view.phase === "round" && (
         <div ref={guessButtonRef} className={`mobile-guess-button ${mobileMapExpanded ? "mobile-guess-button-expanded" : ""} absolute right-16 bottom-10 left-3 z-10 sm:left-auto ${GROW_MOTION} ${mapSize.widthClass}`}>
           {view.yourGuess ? (
-            <p className={`${GLASS} flex items-center justify-center gap-2 px-4 py-2.5 font-semibold`} aria-live="polite">
-              <Check aria-hidden="true" className="size-5 text-emerald-300" />
-              Guessed! Waiting for {waitingFor} {waitingFor === 1 ? "player" : "players"}…
+            <p className={GUESSED_STATUS} aria-live="polite">
+              <Check aria-hidden="true" className="size-5 shrink-0 text-emerald-300" />
+              <span className={GUESSED_TEXT}>
+                Guessed! Waiting for {waitingFor} {waitingFor === 1 ? "player" : "players"}…
+              </span>
             </p>
           ) : (
             <button

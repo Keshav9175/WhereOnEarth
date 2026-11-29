@@ -57,7 +57,7 @@ export function SignInForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4 short-wide:gap-2.5">
       <label className={LABEL}>
         Email
         <input

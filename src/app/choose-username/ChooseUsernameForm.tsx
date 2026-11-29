@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AvatarPicker, saveAvatarChoice, type AvatarChoice } from "@/components/avatar/AvatarPicker";
 import { updateUser } from "@/lib/auth-client";
 import type { AvatarRef } from "@/lib/avatars/mascots";
@@ -26,6 +26,12 @@ export function ChooseUsernameForm({ suggestion, currentAvatar, next }: ChooseUs
   const [savedUsername, setSavedUsername] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const usernameRef = useRef<HTMLInputElement>(null);
+
+  // With a mouse, start in the username field. Not on touch screens: it would pop the keyboard up at once.
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches) usernameRef.current?.focus();
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,10 +66,12 @@ export function ChooseUsernameForm({ suggestion, currentAvatar, next }: ChooseUs
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-5">
+    // Wide but short screens: username and mascots side by side, the button under both.
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-5 short-wide:grid short-wide:grid-cols-2 short-wide:gap-x-5 short-wide:gap-y-2.5">
       <label className={LABEL}>
         Username
         <input
+          ref={usernameRef}
           className={INPUT}
           value={value}
           onChange={(event) => setValue(event.target.value)}
@@ -73,7 +81,6 @@ export function ChooseUsernameForm({ suggestion, currentAvatar, next }: ChooseUs
           pattern={USERNAME_RULES.pattern.source.slice(1, -1)}
           title={USERNAME_HINT}
           autoComplete="username"
-          autoFocus
           aria-describedby="username-hint"
         />
         <span id="username-hint" className="text-xs text-white/55">
@@ -87,15 +94,17 @@ export function ChooseUsernameForm({ suggestion, currentAvatar, next }: ChooseUs
       </div>
 
       {error && (
-        <p className={ERROR_TEXT} role="alert">
+        <p className={`${ERROR_TEXT} short-wide:col-span-2`} role="alert">
           {error}
         </p>
       )}
 
-      <button className={PRIMARY_BUTTON} type="submit" disabled={busy || !avatar}>
+      <button className={`${PRIMARY_BUTTON} short-wide:col-span-2`} type="submit" disabled={busy || !avatar}>
         {busy ? "Saving…" : "Save and continue"}
       </button>
-      <p className={HINT_TEXT}>Usernames are unique: nobody else can use yours. You can change your picture any time in your profile.</p>
+      <p className={`${HINT_TEXT} short-wide:col-span-2 short-wide:text-center short-wide:text-xs`}>
+        Usernames are unique: nobody else can use yours. You can change your picture any time in your profile.
+      </p>
     </form>
   );
 }

@@ -27,7 +27,8 @@ export function PageShell({ children }: { children: ReactNode }) {
         />
       </div>
 
-      <div className="flex flex-1 flex-col px-5 pt-8 pb-5 lg:px-10">{children}</div>
+      {/* Short screens (phones shown sideways): less space above and below, so cards fit. */}
+      <div className="flex flex-1 flex-col px-5 pt-8 pb-5 lg:px-10 short-wide:pt-2 short-wide:pb-2">{children}</div>
     </main>
   );
 }

@@ -20,11 +20,15 @@ export function EditProfileButton({ avatar, username }: { avatar: AvatarRef | nu
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const firstFieldRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLFormElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    firstFieldRef.current?.focus();
+    // With a mouse, start in the username field. On touch screens focus the popup itself: focusing the field would
+    // pop the keyboard up straight away, before the player even chose to type (they tap the field for that).
+    if (window.matchMedia("(pointer: fine)").matches) firstFieldRef.current?.focus();
+    else dialogRef.current?.focus();
     const opener = openerRef.current;
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKey);
@@ -89,6 +93,8 @@ export function EditProfileButton({ avatar, username }: { avatar: AvatarRef | nu
           onPointerDown={(event) => event.target === event.currentTarget && setOpen(false)}
         >
           <form
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby={`${id}-title`}
@@ -96,7 +102,7 @@ export function EditProfileButton({ avatar, username }: { avatar: AvatarRef | nu
               event.preventDefault();
               void save();
             }}
-            className="flex w-full max-w-md flex-col gap-5 rounded-3xl border border-white/15 bg-slate-950/95 p-6 text-white shadow-2xl shadow-black/60"
+            className="flex w-full max-w-md flex-col gap-5 rounded-3xl border border-white/15 bg-slate-950/95 p-6 text-white shadow-2xl shadow-black/60 outline-none"
           >
             <h2 id={`${id}-title`} className="text-2xl font-bold">
               Edit profile

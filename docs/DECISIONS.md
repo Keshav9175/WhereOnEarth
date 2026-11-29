@@ -685,3 +685,24 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
 - **Sign-up:** `/choose-username` asks for the username AND the mascot (or an upload) on one screen, then goes straight
   to the first game. Email players chose their username in the sign-up form, so they keep the separate mascot screen.
 - **Status:** Accepted (2026-11-29).
+
+## D-039 — Phones: forms that fit, the "Guessed!" line, smoother pin placing, no upright flip while typing
+- **Context:** owner reports (2026-11-29) on phones: sign-in / sign-up cards ran below the screen; "Guessed! Waiting for
+  …" grew into a tall box; placing the pin felt laggy; opening "Edit profile" turned the app upright.
+- **Forms:** new Tailwind variant `short-wide:` (globals.css) = phones in landscape, held sideways or upright with the
+  app turned sideways, plus short wide windows. There the account card (`AuthCard`) puts heading + Google on the
+  left and the email form on the right, and `formStyles` fields / buttons are slimmer; the username + mascot screen
+  puts the two side by side. (Stacked, the card was about twice the 390 px height of a sideways phone.)
+- **"Guessed! Waiting…":** `GUESSED_STATUS` / `GUESSED_TEXT` (gameStyles.ts): the size of the Guess button it
+  replaces, one line, cut with "…" (duels and party; the phone CSS sizes both alike).
+- **Pin placing:** each tap used to delete the guess marker, build a new one (SVG + picture decoded again), fade it in
+  over 320 ms and call `setOptions` twice. Now ONE guess marker per round MOVES to each tap (instant); it drops in
+  only when it first appears, and map options are set only when they change. Rotated phones also count a finger
+  moving up to 10 px (was 6) as a tap, like the phones themselves (8–10 px), so slightly sliding taps aren't lost.
+- **Upright flip while typing:** focusing a text field opens the keyboard; browsers that shrink the page for it made
+  `(orientation: portrait)` false, so the forced-landscape rotation (D-035) switched off. `FORCED_LANDSCAPE_QUERY`
+  now also matches `(max-width: 500px) and (pointer: coarse)` (a phone's short side is ≤ ~430 px, its long side
+  ≥ 568 px, so only an upright phone), which the keyboard can't change; the viewport asks browsers to lay the
+  keyboard over the page (`interactiveWidget: "resizes-visual"`); and on touch screens "Edit profile" and the
+  username screen no longer jump into the text field (which popped the keyboard at once).
+- **Status:** Accepted (2026-11-29).

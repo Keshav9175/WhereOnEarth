@@ -48,6 +48,8 @@ const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID ?? "DEMO_MAP_ID";
 const WORLD_VIEW = { center: { lat: 20, lng: 0 }, zoom: 1 };
 // The guess → answer line (owner's reference, 2026-11-29): bold purple dashes.
 const LINE_COLOR = "#5b21b6";
+// Rotated phones (our own touch handling): how far a finger may move and still count as a tap.
+const TAP_SLOP_PX = 10;
 
 type Libraries = {
   Polyline: typeof google.maps.Polyline;
@@ -57,6 +59,22 @@ type Libraries = {
 };
 type Overlay = { remove(): void };
 
+// A short "drop onto the map" when a pin appears. The picture inside moves, not the element, so the anchor
+// offset (pinElement) isn't disturbed. Skipped for players who asked their system for less motion.
+function dropIn(element: Element) {
+  const picture = element.firstElementChild;
+  if (!picture || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  picture.animate(
+    [
+      { transform: "translateY(-14px)", opacity: 0 },
+      { transform: "translateY(0)", opacity: 1, offset: 0.7 },
+      { transform: "translateY(-2px)" },
+      { transform: "translateY(0)" },
+    ],
+    { duration: 320, easing: "ease-out" },
+  );
+}
+
 function pinElement(svg: string, opacity = 1, drop = false) {
   const element = document.createElement("div");
   element.innerHTML = svg;
@@ -64,20 +82,7 @@ function pinElement(svg: string, opacity = 1, drop = false) {
   // Google anchors a marker at the bottom of its picture; ours has the ground shadow below the tip,
   // so shift it down by that much and the TIP lands exactly on the point.
   element.style.transform = `translateY(${PIN_HEIGHT - PIN_TIP_Y}px)`;
-  // A short "drop onto the map" when a pin is placed. The picture inside moves, not the element, so the
-  // offset above isn't disturbed. Skipped for players who asked their system for less motion.
-  const picture = element.firstElementChild;
-  if (drop && picture && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    picture.animate(
-      [
-        { transform: "translateY(-14px)", opacity: 0 },
-        { transform: "translateY(0)", opacity: 1, offset: 0.7 },
-        { transform: "translateY(-2px)" },
-        { transform: "translateY(0)" },
-      ],
-      { duration: 320, easing: "ease-out" },
-    );
-  }
+  if (drop) dropIn(element);
   return element;
 }
 
@@ -121,6 +126,11 @@ export function GoogleGameMap({ view, className = "", yourAvatar = null }: { vie
   const mapRef = useRef<google.maps.Map | null>(null);
   const libsRef = useRef<Libraries | null>(null);
   const overlaysRef = useRef<Overlay[]>([]);
+  // While guessing: ONE pin that MOVES to each tap. (Building a brand-new marker for every tap, fading in, made
+  // placing the pin feel laggy on phones.) `avatar`: the picture it was drawn with (a new picture = a new pin).
+  const guessPinRef = useRef<{ marker: google.maps.marker.AdvancedMarkerElement; avatar: string } | null>(null);
+  // The map options last applied, so they're only set again when they change (not on every tap).
+  const appliedOptionsRef = useRef("");
   // The current "zoom so all pins show" (results, summary, party), or null while guessing.
   const fitRef = useRef<(() => void) | null>(null);
   const pointerAdapterCleanupRef = useRef<(() => void) | null>(null);
@@ -276,7 +286,9 @@ export function GoogleGameMap({ view, className = "", yourAvatar = null }: { vie
             return;
           }
 
-          if (Math.hypot(now.x - downX, now.y - downY) > 6) moved = true;
+          // A finger slides a little even in a tap: only a move past ~10 px is a drag (phones use 8–10 px). A tighter
+          // limit turned slightly sliding taps into tiny drags that placed no pin, so a second tap was needed.
+          if (Math.hypot(now.x - downX, now.y - downY) > TAP_SLOP_PX) moved = true;
           if (!moved) return;
           map.setCenter(panCenterForRotatedDrag(center.toJSON(), zoom, { x: now.x - last.x, y: now.y - last.y }));
         };
@@ -364,12 +376,18 @@ export function GoogleGameMap({ view, className = "", yourAvatar = null }: { vie
     overlaysRef.current = [];
 
     // A panel covers the right side (party final standings): move the +/− buttons to the left so they stay usable.
+    // Guessing: a crosshair cursor. Only applied when they change (setOptions makes Google lay its controls out again).
     const panelOnRight = shown.mode === "party" && (shown.fitPadding?.right ?? 0) > 100;
-    map.setOptions({
-      zoomControlOptions: {
-        position: panelOnRight ? google.maps.ControlPosition.LEFT_BOTTOM : google.maps.ControlPosition.RIGHT_BOTTOM,
-      },
-    });
+    const options = `${panelOnRight}|${shown.mode === "guess"}`;
+    if (options !== appliedOptionsRef.current) {
+      appliedOptionsRef.current = options;
+      map.setOptions({
+        zoomControlOptions: {
+          position: panelOnRight ? google.maps.ControlPosition.LEFT_BOTTOM : google.maps.ControlPosition.RIGHT_BOTTOM,
+        },
+        draggableCursor: shown.mode === "guess" ? "crosshair" : null,
+      });
+    }
 
     const addPin = (position: Coordinates, svg: string, title: string, zIndex: number, opacity = 1, drop = false) => {
       const marker = new libs.AdvancedMarkerElement({ map, position, content: pinElement(svg, opacity, drop), title, zIndex });
@@ -393,15 +411,32 @@ export function GoogleGameMap({ view, className = "", yourAvatar = null }: { vie
       overlaysRef.current.push({ remove: () => line.setMap(null) });
     };
 
-    map.setOptions({ draggableCursor: shown.mode === "guess" ? "crosshair" : null });
     // How to zoom so every pin shows (results, summary, party); none while guessing.
     let fit: (() => void) | null = null;
+
+    // Your guess pin while guessing: moved, not rebuilt. It drops in when it first appears in a round,
+    // then jumps straight to each new tap.
+    const guessPin = guessPinRef.current;
+    if (shown.mode === "guess" && shown.guess) {
+      const avatarKey = JSON.stringify(avatar);
+      if (guessPin && guessPin.avatar === avatarKey) {
+        guessPin.marker.position = shown.guess;
+        if (!guessPin.marker.map) {
+          guessPin.marker.map = map;
+          if (guessPin.marker.content instanceof Element) dropIn(guessPin.marker.content);
+        }
+      } else {
+        if (guessPin) guessPin.marker.map = null;
+        const marker = new libs.AdvancedMarkerElement({ map, position: shown.guess, content: pinElement(yourPin, 1, true), title: "Your guess", zIndex: 1 });
+        guessPinRef.current = { marker, avatar: avatarKey };
+      }
+    } else if (guessPin) {
+      guessPin.marker.map = null;
+    }
 
     if (shown.mode === "guess") {
       // A new round starts from the whole world again.
       if (previousMode !== "guess") map.moveCamera(WORLD_VIEW);
-      // Every click places a fresh pin, so it drops in each time.
-      if (shown.guess) addPin(shown.guess, yourPin, "Your guess", 1, 1, true);
     }
 
     if (shown.mode === "result") {

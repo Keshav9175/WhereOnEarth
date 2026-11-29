@@ -65,7 +65,7 @@ export function SignUpForm() {
 
   if (sentTo) {
     return (
-      <div className="flex w-full flex-col gap-4" role="status">
+      <div className="flex w-full flex-col gap-4 short-wide:gap-2.5" role="status">
         <p className={SUCCESS_TEXT}>
           Check your inbox! We sent a verification link to <strong>{sentTo}</strong>. Click it
           within 1 hour to activate your account.
@@ -82,7 +82,7 @@ export function SignUpForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4 short-wide:gap-2.5">
       <label className={LABEL}>
         Username (shown on the leaderboard and in parties)
         <input

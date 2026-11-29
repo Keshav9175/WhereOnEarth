@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
 import { Suspense } from "react";
 import { HomeUserArea } from "@/components/home/HomeUserArea";
@@ -16,6 +16,14 @@ const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree", displa
 export const metadata: Metadata = {
   title: "WhereOnEarth",
   description: "A geography guessing game: find where on Earth you are.",
+};
+
+// The phone keyboard slides OVER the page instead of shrinking it (`interactiveWidget`). Shrinking changed the
+// page's shape while typing, which could turn the sideways phone layout upright (see src/lib/forcedLandscape.ts).
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  interactiveWidget: "resizes-visual",
 };
 
 // Everything here stays on screen while you move between pages: the ocean background and the top bar.
