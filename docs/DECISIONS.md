@@ -790,3 +790,16 @@ Never edit an accepted decision silently. Add a new entry that supersedes it.
   `--intro-scrollbar-width` (0 with overlay scrollbars: phones, most Macs). When the intro ends the padding goes and
   the space returns together. Measured: 1520.8 px during the intro, through the fade and after.
 - **Status:** Accepted (2026-11-29).
+
+## D-045 — The website's server code runs in Mumbai, next to the database
+- **Context:** owner (2026-11-29): "after Guess it takes a little time". Measured on the live site: every guess took
+  ~1,030 ms and starting a game ~1,230 ms. Requests entered Vercel in Mumbai but its functions ran in Washington, D.C.
+  (`x-vercel-id: bom1::iad1::…`, Vercel's default `iad1`), while MongoDB Atlas is in Mumbai (`AP_SOUTH_1`). A guess
+  makes 3–4 database trips one after another (session → game → save), each crossing the world. The same requests
+  against a server beside the database: 70–185 ms per guess.
+- **Decision:** `vercel.json` → `"regions": ["bom1"]`: functions run in Mumbai, beside the database and near most
+  players (Hobby plans may pick any single region). Players far from India wait a little longer for the website's
+  server, but every database trip came from Mumbai for them anyway.
+- **Not changed:** the party server (duels, parties) on Render keeps the region it was created in; Render can't move
+  an existing service — a new one in Singapore would be closer to India if duels feel slow too.
+- **Status:** Accepted (2026-11-29).
